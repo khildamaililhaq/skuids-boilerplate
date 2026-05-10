@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>QR Code Print</title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+    <style>
+      @media print {
+        body {
+          margin: 0;
+          padding: 0;
+        }
+        .print-content {
+          margin: 0;
+          padding: 40px;
+          page-break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <%= yield %>
+  </body>
+</html>

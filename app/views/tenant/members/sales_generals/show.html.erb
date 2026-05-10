@@ -1,0 +1,12 @@
+<turbo-frame id="main_content">
+  <%= page_title "Detail Sales General" %>
+  <div class="container-fluid py-4">
+    <%= render TabsComponent.new(tab: @tab, resource: @tenant) %>
+
+    <% if @dashboard_stats %>
+      <%= render 'tenant/members/member_dashboard', stats: @dashboard_stats %>
+    <% end %>
+
+    <%= render Crud::ShowComponent.new(**show_component_args(@sales_general)) %>
+  </div>
+</turbo-frame>

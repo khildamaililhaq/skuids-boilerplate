@@ -1,0 +1,14 @@
+<turbo-frame id="main_content">
+  <%= page_title "Activity Logs" %>
+  <div class="container-fluid py-4">
+    <div class="crud-header">
+      <h1><i class="fas fa-history me-2"></i>Activity Logs</h1>
+    </div>
+    <%= render TabsComponent.new(tab: @tab, resource: @user) %>
+    <div class="tab-content mt-4">
+      <div class="tab-pane fade show active" role="tabpanel">
+        <%= render "core/settings/logs", user: @user, versions: @versions %>
+      </div>
+    </div>
+  </div>
+</turbo-frame>

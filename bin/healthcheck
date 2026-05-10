@@ -1,0 +1,34 @@
+#!/bin/bash
+# Health check for container startup
+
+echo "🏥 Starting health check..."
+
+# Check if Rails can boot
+echo "Checking if Rails can initialize..."
+timeout 10 bundle exec rails runner "puts '✅ Rails initialized successfully'" || {
+  echo "❌ Rails failed to initialize"
+  exit 1
+}
+
+# Check database connection
+echo "Checking database connection..."
+timeout 10 bundle exec rails runner "ActiveRecord::Base.connection.execute('SELECT 1')" || {
+  echo "❌ Database connection failed"
+  exit 1
+}
+
+# Check if server responds
+if [ -n "$PORT" ]; then
+  HEALTH_PORT=$PORT
+else
+  HEALTH_PORT=3000
+fi
+
+echo "Checking if server responds on port $HEALTH_PORT..."
+timeout 10 curl -f http://localhost:$HEALTH_PORT/ || {
+  echo "❌ Server not responding"
+  exit 1
+}
+
+echo "✅ All health checks passed"
+exit 0

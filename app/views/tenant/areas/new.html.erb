@@ -1,0 +1,7 @@
+<turbo-frame id="main_content">
+  <%= page_title "New Area" %>
+  <div class="container-fluid py-4">
+    <h1>New Area</h1>
+    <%= render Crud::FormComponent.new(**form_component_args(@area)) %>
+  </div>
+</turbo-frame>

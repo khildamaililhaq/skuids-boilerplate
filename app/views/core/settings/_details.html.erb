@@ -1,0 +1,70 @@
+<% user = local_assigns[:user] %>
+<div class="card crud-form-card">
+  <div class="card-header">
+    <h5><i class="fas fa-user-edit me-2"></i>Profile Information</h5>
+  </div>
+  <div class="card-body">
+    <%= form_with model: user, url: update_profile_core_settings_path, method: :patch, local: true do |f| %>
+      <% if user.errors.any? %>
+        <div class="crud-error-alert mb-4">
+          <h4><i class="fas fa-exclamation-triangle me-2"></i>Mohon perbaiki kesalahan berikut:</h4>
+          <ul>
+            <% user.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div class="row">
+        <div class="col-md-6 mb-4">
+          <%= f.label :name, class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-user"></i></span>
+            <%= f.text_field :name, class: "form-control", placeholder: "Masukkan nama lengkap Anda" %>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+          <%= f.label :username, class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-at"></i></span>
+            <%= f.text_field :username, class: "form-control", placeholder: "Masukkan username Anda" %>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-4">
+          <%= f.label :email, class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+            <%= f.email_field :email, class: "form-control", placeholder: "Masukkan email Anda" %>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+          <%= f.label :phone_number, class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-phone"></i></span>
+            <%= f.text_field :phone_number, class: "form-control", placeholder: "Masukkan nomor telepon Anda" %>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <%= f.label :address, class: "form-label" %>
+        <%= f.text_area :address, class: "form-control", rows: 3, placeholder: "Masukkan alamat Anda" %>
+      </div>
+
+      <hr class="my-4">
+
+      <div class="d-flex gap-2 justify-content-end">
+        <%= link_to core_dashboard_path, class: "btn btn-secondary" do %>
+          <i class="fas fa-times me-1"></i> Batal
+        <% end %>
+        <%= f.submit "Perbarui Profil", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+</div>

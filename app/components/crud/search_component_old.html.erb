@@ -1,0 +1,59 @@
+<%# SEARCH COMPONENT - Submits on Enter key press with Stimulus %>
+<div class="card border-info">
+  <div class="card-header bg-info bg-opacity-10 text-info">
+    <i class="bi bi-search me-1"></i> Quick Search
+    <small class="text-muted ms-2">(press Enter to search)</small>
+  </div>
+  <div class="card-body">
+    <%= form_tag base_path, method: :get, class: 'row g-2', data: { controller: "auto-submit" } do %>
+      <%# Preserve filter params and per_page in hidden fields %>
+      <% preserved_params.each do |key, value| %>
+        <input type="hidden" name="q[<%= key %>]" value="<%= value %>">
+      <% end %>
+      <% if view_context.params[:per_page].present? %>
+        <input type="hidden" name="per_page" value="<%= view_context.params[:per_page] %>">
+      <% end %>
+
+      <% searchable_columns.each do |col| %>
+        <% if col.is_a?(Hash) && col.values.first == :date_range %>
+          <% field = col.keys.first %>
+          <div class="col-auto">
+            <label for="q_<%= field %>_gteq" class="form-label small text-muted"><%= (column_labels[field] || field.to_s.titleize) + ' From' %></label>
+            <input type="date"
+                   name="q[<%= field %>_gteq]"
+                   id="q_<%= field %>_gteq"
+                   value="<%= search_value("#{field}_gteq") %>"
+                   class="form-control form-control-sm"
+                   data-action="keydown.enter->auto-submit#submit">
+          </div>
+          <div class="col-auto">
+            <label for="q_<%= field %>_lteq" class="form-label small text-muted"><%= (column_labels[field] || field.to_s.titleize) + ' To' %></label>
+            <input type="date"
+                   name="q[<%= field %>_lteq]"
+                   id="q_<%= field %>_lteq"
+                   value="<%= search_value("#{field}_lteq") %>"
+                   class="form-control form-control-sm"
+                   data-action="keydown.enter->auto-submit#submit">
+          </div>
+        <% else %>
+          <div class="col-auto flex-grow-1">
+            <label for="q_<%= col %>" class="form-label small text-muted"><%= column_labels[col] || col.to_s.titleize %></label>
+            <input type="search" 
+                   name="q[<%= col %>]" 
+                   id="q_<%= col %>"
+                   value="<%= search_value(col) %>"
+                   class="form-control form-control-sm"
+                   placeholder="Search <%= column_labels[col] || col.to_s.titleize %>..."
+                   data-action="keydown.enter->auto-submit#submit">
+          </div>
+        <% end %>
+      <% end %>
+
+      <noscript>
+        <div class="col-auto align-self-end">
+          <%= submit_tag 'Search', class: 'btn btn-sm btn-info' %>
+        </div>
+      </noscript>
+    <% end %>
+  </div>
+</div>

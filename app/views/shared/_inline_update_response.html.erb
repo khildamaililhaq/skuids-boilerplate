@@ -1,0 +1,8 @@
+<%# Inline switch component response for PATCH inline edits %>
+<%= render Crud::InlineSwitchComponent.new(
+  record: record,
+  attribute_name: attribute_name,
+  value: value,
+  patch_path: local_assigns[:patch_path] || "#",
+  can_update: can_update
+) %>

@@ -1,0 +1,40 @@
+#!/bin/bash
+set -e
+
+echo "========================================"
+echo "🚀 Docker Entrypoint Starting"
+echo "========================================"
+echo "Command: ${@}"
+echo "Environment: RAILS_ENV=${RAILS_ENV}"
+echo "Port: ${PORT:-3000}"
+echo "Database URL: ${DATABASE_URL:0:30}..."
+echo "========================================"
+
+# If running the rails server (directly or via start_all) then create or migrate existing database
+if [[ "${*}" == *"rails"*"server"* ]] || [[ "${*}" == *"start_all"* ]]; then
+  echo "🗄️  Preparing database..."
+  
+  if ! timeout 120 ./bin/rails db:prepare 2>&1; then
+    echo "❌ Database preparation failed or timed out after 120 seconds"
+    echo "Check your DATABASE_URL and database connectivity"
+    exit 1
+  fi
+  
+  echo "🧩 Ensuring Solid Cache tables..."
+  if ! ./bin/rails runner "ActiveRecord::Base.establish_connection(:cache); unless ActiveRecord::Base.connection.table_exists?('solid_cache_entries'); load Rails.root.join('db/cache_schema.rb'); end"; then
+    echo "❌ Solid Cache schema load failed"
+    exit 1
+  fi
+
+  echo "🧩 Ensuring Solid Cable tables..."
+  if ! ./bin/rails runner "ActiveRecord::Base.establish_connection(:cable); unless ActiveRecord::Base.connection.table_exists?('solid_cable_messages'); load Rails.root.join('db/cable_schema.rb'); end"; then
+    echo "❌ Solid Cable schema load failed"
+    exit 1
+  fi
+
+  echo "✅ Database ready"
+fi
+
+echo "🎯 Starting application on port ${PORT:-3000}..."
+echo "========================================"
+exec "${@}"

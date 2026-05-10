@@ -1,0 +1,23 @@
+<%# Inline editable boolean switch for CRUD tables (JSON update flow) %>
+<div class="inline-switch-container d-inline-flex align-items-center gap-2"
+     data-controller="inline-toggle"
+     data-inline-toggle-patch-path-value="<%= patch_path %>"
+     data-inline-toggle-record-id-value="<%= record.id %>"
+     data-inline-toggle-attribute-name-value="<%= attribute_name %>"
+     data-inline-toggle-can-update-value="<%= can_update %>"
+     data-inline-toggle-param-key-value="<%= record.class.model_name.param_key %>">
+  <div class="form-check form-switch m-0">
+    <input type="checkbox"
+           id="<%= switch_id %>"
+           class="form-check-input"
+           <%= 'checked' if value %>
+           <%= 'disabled' if disabled? %>
+           data-action="change->inline-toggle#change"
+           data-inline-toggle-target="input">
+  </div>
+  <span class="badge <%= badge_class %>"
+        data-inline-toggle-target="badge">
+    <i class="<%= icon_class %>" data-inline-toggle-target="icon"></i>
+    <span data-inline-toggle-target="text"><%= display_text %></span>
+  </span>
+</div>

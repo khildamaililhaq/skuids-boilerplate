@@ -1,0 +1,67 @@
+<%= form_with(model: tenant, url: core_tenant_path(tenant, tab: "general"), local: true, class: 'needs-validation', data: { turbo_frame: "_top" }) do |form| %>
+  <% if tenant.errors.any? %>
+    <div class="alert alert-danger mb-4">
+      <h5><i class="fas fa-exclamation-triangle me-2"></i>Errors:</h5>
+      <ul class="mb-0">
+        <% tenant.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="row">
+    <div class="col-md-6 mb-3">
+      <%= form.label :name, "Tenant Name", class: "form-label" %>
+      <%= form.text_field :name, class: "form-control", required: true %>
+    </div>
+    
+    <div class="col-md-6 mb-3">
+      <%= form.label :level, "Level", class: "form-label" %>
+      <%= form.select :level, Tenant.levels.keys, { prompt: "Select Level" }, class: "form-select" %>
+    </div>
+    
+    <div class="col-md-6 mb-3">
+      <%= form.label :parent_tenant_id, "Parent Tenant", class: "form-label" %>
+      <%= form.select :parent_tenant_id, Tenant.where(level: [:hj, :licensed]).where.not(id: tenant.id).pluck(:name, :id), { prompt: "None (Root Tenant)" }, class: "form-select" %>
+    </div>
+
+    <div class="col-md-6 mb-3">
+      <%= form.label :status, "Status", class: "form-label" %>
+      <%= form.select :status, %w[new active inactive suspended], { prompt: "Select Status" }, class: "form-select" %>
+    </div>
+  </div>
+  
+  <h5 class="mt-4 mb-3">Owner Information</h5>
+  <div class="row">
+    <div class="col-md-4 mb-3">
+      <%= form.label :owner_name, "Owner Name", class: "form-label" %>
+      <%= form.text_field :owner_name, class: "form-control" %>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+      <%= form.label :owner_email, "Owner Email", class: "form-label" %>
+      <%= form.email_field :owner_email, class: "form-control" %>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+      <%= form.label :owner_phone_number, "Owner Phone", class: "form-label" %>
+      <%= form.telephone_field :owner_phone_number, class: "form-control" %>
+    </div>
+  </div>
+
+  <div class="mb-3">
+    <%= form.label :address, "Address", class: "form-label" %>
+    <%= form.text_area :address, class: "form-control", rows: 3 %>
+  </div>
+
+  <div class="form-check form-switch mb-4">
+    <%= form.check_box :is_active, class: "form-check-input", role: "switch" %>
+    <%= form.label :is_active, "Active Account", class: "form-check-label" %>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    <%= link_to "Cancel", core_tenants_path, class: "btn btn-secondary" %>
+    <%= form.submit "Update General Info", class: "btn btn-primary" %>
+  </div>
+<% end %>

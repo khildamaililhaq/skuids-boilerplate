@@ -1,0 +1,41 @@
+<!-- Example: Super simple view using helpers -->
+<turbo-frame id="main_content">
+  <%= crud_index %>
+</turbo-frame>
+
+<!-- That's it! One line. Everything configured in controller. -->
+
+<!-- OR if you need customization: -->
+<turbo-frame id="main_content">
+  <%= crud_index(
+    title: 'My Custom Title',
+    show_new_button: false,
+    new_button_label: 'Create New Tenant'
+  ) %>
+</turbo-frame>
+
+<!-- OR completely manual but with helpers: -->
+<turbo-frame id="main_content">
+  <div class="container-fluid py-4">
+    <h1>Tenants</h1>
+    
+    <table class="table">
+      <thead>
+        <tr>
+          <th><%= sort_link :name %></th>
+          <th><%= sort_link :email, 'Email Address' %></th>
+          <th><%= sort_link :created_at, 'Created' %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @tenants.each do |tenant| %>
+          <tr>
+            <td><%= tenant.name %></td>
+            <td><%= tenant.email %></td>
+            <td><%= tenant.created_at.to_date %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</turbo-frame>

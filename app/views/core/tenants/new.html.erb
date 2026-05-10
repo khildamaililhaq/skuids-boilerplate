@@ -1,0 +1,7 @@
+<turbo-frame id="main_content">
+  <%= page_title "Tambah Tenant" %>
+  <div class="container-fluid py-4">
+    <h1>New Tenant</h1>
+    <%= render Crud::FormComponent.new(**form_component_args(@tenant)) %>
+  </div>
+</turbo-frame>

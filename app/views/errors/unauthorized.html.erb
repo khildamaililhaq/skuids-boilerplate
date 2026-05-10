@@ -1,0 +1,18 @@
+<div class="flex flex-col items-center justify-center min-h-screen bg-gray-100 dark:bg-gray-900">
+  <div class="p-8 bg-white rounded-lg shadow-md dark:bg-gray-800 text-center">
+    <h1 class="text-4xl font-bold text-red-600 mb-4">401 - Unauthorized</h1>
+    <p class="text-xl text-gray-700 dark:text-gray-300 mb-6">
+      You didn't have permission to access this page!
+    </p>
+    <div class="flex space-x-4 justify-center">
+      <%= link_to "Go Back", :back, class: "px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 transition" %>
+      <% if current_core_user %>
+        <%= link_to "Go to Dashboard", core_dashboard_path, class: "px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition" %>
+      <% elsif current_tenant_user %>
+        <%= link_to "Go to Dashboard", tenant_dashboard_path, class: "px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition" %>
+      <% else %>
+        <%= link_to "Login", root_path, class: "px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition" %>
+      <% end %>
+    </div>
+  </div>
+</div>

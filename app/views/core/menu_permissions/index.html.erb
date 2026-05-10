@@ -1,0 +1,190 @@
+<turbo-frame id="main_content">
+  <div class="container-fluid">
+    <div class="crud-header">
+      <h1>Pengaturan Hak Akses Menu</h1>
+    </div>
+
+    <%= form_with url: core_menu_permissions_path, method: :patch, local: true, id: "menu-permissions-form" do |f| %>
+      <input type="hidden" name="active_tab" id="active_tab_input" value="<%= params[:tab] == 'tenant' ? 'tenant' : 'core' %>">
+
+      <% core_rows = menu_permission_rows(@core_menu_structure) %>
+      <% tenant_rows = menu_permission_rows(@tenant_menu_structure) %>
+
+      <ul class="nav nav-tabs mb-4" id="permissionTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link <%= params[:tab] == 'tenant' ? '' : 'active' %>" id="core-tab" data-bs-toggle="tab" data-bs-target="#core-permissions" type="button" role="tab">
+            Hak Akses CoreUser
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link <%= params[:tab] == 'tenant' ? 'active' : '' %>" id="tenant-tab" data-bs-toggle="tab" data-bs-target="#tenant-permissions" type="button" role="tab">
+            Hak Akses TenantUser
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content" id="permissionTabsContent">
+        <div class="tab-pane fade <%= params[:tab] == 'tenant' ? '' : 'show active' %>" id="core-permissions" role="tabpanel">
+          <div class="card">
+            <div class="card-body">
+              <p class="text-muted mb-3">
+                Catatan: Menonaktifkan menu induk akan otomatis menonaktifkan menu turunannya.
+              </p>
+
+              <div class="menu-permissions-table-wrap">
+                <table class="menu-permissions-table">
+                  <thead>
+                    <tr>
+                      <th class="menu-permissions-name">Menu</th>
+                      <% @core_roles.each do |role| %>
+                        <th class="menu-permissions-role"><%= role %></th>
+                      <% end %>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% core_rows.each do |row| %>
+                      <tr class="menu-permissions-row <%= row[:is_parent] ? 'is-parent' : 'is-child' %>">
+                        <td class="menu-permissions-name" style="--menu-depth: <%= row[:depth] %>;">
+                          <span class="menu-permissions-label"><%= row[:label] %></span>
+                        </td>
+                        <% @core_roles.each do |role| %>
+                          <% parent_group_id = menu_permission_parent_group_id("core", nil, role, row) %>
+                          <%= content_tag :td, class: "menu-permissions-cell", data: (parent_group_id ? { child_of: parent_group_id } : {}) do %>
+                            <%= menu_permission_checkbox_tag(context_type: "core", role: role, level: nil, row: row, permissions_hash: @core_permissions) %>
+                          <% end %>
+                        <% end %>
+                      </tr>
+                    <% end %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane fade <%= params[:tab] == 'tenant' ? 'show active' : '' %>" id="tenant-permissions" role="tabpanel">
+          <div class="card">
+            <div class="card-body">
+              <p class="text-muted mb-3">
+                Catatan: Menonaktifkan menu induk akan otomatis menonaktifkan menu turunannya.
+              </p>
+
+              <% tenant_level_tabs = @tenant_levels.map { |level| [level, level.parameterize(separator: "_")] } %>
+
+              <ul class="nav nav-tabs mb-3" id="tenantLevelTabs" role="tablist">
+                <% tenant_level_tabs.each_with_index do |(level, level_dom_id), index| %>
+                  <li class="nav-item" role="presentation">
+                    <button class="nav-link <%= index.zero? ? 'active' : '' %>" id="tenant-level-<%= level_dom_id %>-tab" data-bs-toggle="tab" data-bs-target="#tenant-level-<%= level_dom_id %>" type="button" role="tab">
+                      Level <%= level.titleize %>
+                    </button>
+                  </li>
+                <% end %>
+              </ul>
+
+              <div class="tab-content" id="tenantLevelTabsContent">
+                <% tenant_level_tabs.each_with_index do |(level, level_dom_id), index| %>
+                  <div class="tab-pane fade <%= index.zero? ? 'show active' : '' %>" id="tenant-level-<%= level_dom_id %>" role="tabpanel">
+                    <div class="menu-permissions-table-wrap">
+                      <table class="menu-permissions-table">
+                        <thead>
+                          <tr>
+                            <th class="menu-permissions-name">Menu</th>
+                            <% @tenant_roles.each do |role| %>
+                              <th class="menu-permissions-role"><%= role %></th>
+                            <% end %>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <% tenant_rows.each do |row| %>
+                            <tr class="menu-permissions-row <%= row[:is_parent] ? 'is-parent' : 'is-child' %>">
+                              <td class="menu-permissions-name" style="--menu-depth: <%= row[:depth] %>;">
+                                <span class="menu-permissions-label"><%= row[:label] %></span>
+                              </td>
+                              <% @tenant_roles.each do |role| %>
+                                <% parent_group_id = menu_permission_parent_group_id("tenant", level, role, row) %>
+                                <%= content_tag :td, class: "menu-permissions-cell", data: (parent_group_id ? { child_of: parent_group_id } : {}) do %>
+                                  <%= menu_permission_checkbox_tag(context_type: "tenant", role: role, level: level, row: row, permissions_hash: @tenant_permissions) %>
+                                <% end %>
+                              <% end %>
+                            </tr>
+                          <% end %>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                <% end %>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 d-flex justify-content-between">
+        <%= link_to "Batal", core_dashboard_path, class: "btn btn-secondary" %>
+        <%= f.submit "Simpan Perubahan", class: "btn btn-primary btn-lg" %>
+      </div>
+    <% end %>
+  </div>
+
+  <script>
+    function updateMenuPermissionGroup(form, targetId, isChecked) {
+      if (!form || !targetId) return;
+
+      const childCheckboxes = form.querySelectorAll(`[data-parent-id="${targetId}"]`);
+      childCheckboxes.forEach((child) => {
+        child.disabled = !isChecked;
+        if (!isChecked) {
+          child.checked = false;
+          child.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+
+      const childCells = form.querySelectorAll(`[data-child-of="${targetId}"]`);
+      childCells.forEach((cell) => {
+        cell.classList.toggle('is-disabled', !isChecked);
+      });
+    }
+
+    function bindMenuPermissionsEvents() {
+      if (window.hjMenuPermissionsBound) return;
+      window.hjMenuPermissionsBound = true;
+
+      document.addEventListener('change', function(e) {
+        const form = document.getElementById('menu-permissions-form');
+        if (!form || !form.contains(e.target)) return;
+
+        const checkbox = e.target;
+        if (!checkbox.classList.contains('parent-checkbox')) return;
+
+        updateMenuPermissionGroup(form, checkbox.dataset.targetChildren, checkbox.checked);
+      });
+
+      document.addEventListener('shown.bs.tab', function(e) {
+        if (!e.target.matches('#permissionTabs [data-bs-toggle="tab"]')) return;
+
+        const activeTabInput = document.getElementById('active_tab_input');
+        if (!activeTabInput) return;
+
+        const target = e.target.getAttribute('data-bs-target');
+        activeTabInput.value = target === '#tenant-permissions' ? 'tenant' : 'core';
+      });
+    }
+
+    function syncMenuPermissionsState() {
+      const form = document.getElementById('menu-permissions-form');
+      if (!form) return;
+
+      form.querySelectorAll('.parent-checkbox').forEach((parentCheckbox) => {
+        updateMenuPermissionGroup(form, parentCheckbox.dataset.targetChildren, parentCheckbox.checked);
+      });
+    }
+
+    function initMenuPermissions() {
+      bindMenuPermissionsEvents();
+      syncMenuPermissionsState();
+    }
+
+    document.addEventListener('turbo:load', initMenuPermissions);
+    document.addEventListener('DOMContentLoaded', initMenuPermissions);
+  </script>
+</turbo-frame>

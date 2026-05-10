@@ -1,0 +1,18 @@
+<div class="d-flex flex-column vh-100 context-<%= @context %>" data-controller="layout">
+  <%= render Shared::NavbarComponent.new(title: @title, context: @context, current_user: @current_user) %>
+  <div class="d-flex flex-grow-1" style="min-height: 0;">
+    <div class="sidebar-wrapper" data-layout-target="sidebar">
+      <%= render Shared::SidebarComponent.new(menu: @menu, current_path: request.path, current_user: @current_user, context: @context) %>
+    </div>
+    <div class="sidebar-overlay d-none" data-layout-target="overlay" data-action="click->layout#closeSidebar"></div>
+    <main class="flex-grow-1 overflow-auto p-4 content-wrapper" style="min-width: 0;">
+      <%= render "layouts/flash" %>
+      <turbo-frame id="main_content">
+        <div id="flash_data" hidden
+             data-flash-notice="<%= flash[:notice].to_s %>"
+             data-flash-alert="<%= flash[:alert].to_s %>"></div>
+        <%= content %>
+      </turbo-frame>
+    </main>
+  </div>
+</div>

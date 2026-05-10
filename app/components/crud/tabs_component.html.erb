@@ -1,0 +1,25 @@
+<ul class="nav nav-tabs crud-tabs" role="tablist">
+  <% @tabs.each_with_index do |tab, i| %>
+    <li class="nav-item" role="presentation">
+      <%= link_to tab[:tab_path], class: "nav-link#{' active' if tab[:active]}", data: { turbo_frame: 'main_content' } do %>
+        <% if tab[:icon] %>
+          <i class="<%= tab[:icon] %> me-2"></i>
+        <% end %>
+        <%= tab[:tab_title] %>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+<div class="tab-content mt-4">
+  <% @tabs.each_with_index do |tab, i| %>
+    <% if tab[:active] %>
+      <div class="tab-pane fade show active" id="tab-content-<%= i %>" role="tabpanel" aria-labelledby="tab-<%= i %>">
+        <% if tab[:object].is_a?(Class) %>
+          <%= render tab[:object].new(**(tab[:object_args] || {})) %>
+        <% else %>
+          <%= render partial: tab[:object], locals: (tab[:object_args] || {}) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

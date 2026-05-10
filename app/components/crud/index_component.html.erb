@@ -1,0 +1,107 @@
+<div class="container-fluid py-2 py-md-3">
+  <% if show_header %>
+    <div class="crud-header">
+      <h1><i class="fas fa-list me-2 d-none d-sm-inline"></i><%= title %></h1>
+      <% if show_new_button && new_path %>
+        <%# Full button on desktop, icon-only on mobile %>
+        <%= link_to new_path, class: 'btn btn-primary d-none d-sm-inline-flex', data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+          <i class="fas fa-plus me-1"></i> <%= new_button_label %>
+        <% end %>
+        <%= link_to new_path, class: 'btn btn-primary btn-sm d-sm-none', data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+          <i class="fas fa-plus me-1"></i> Tambah
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%# Search and Filter sections %>
+  <% if q && (filterable_columns.any? || searchable_columns.any?) %>
+    <div class="crud-toolbar-stack">
+      <%# SEARCH SECTION %>
+      <% if searchable_columns.any? %>
+        <%= render Crud::SearchComponent.new(
+          q: q,
+          searchable_columns: searchable_columns,
+          column_labels: column_labels,
+          base_path: base_path || request.path,
+          preserved_params: current_filter_params(q, filterable_columns)
+        ) %>
+      <% end %>
+
+      <%# FILTER SECTION %>
+      <% if filterable_columns.any? %>
+        <%= render Crud::FilterComponent.new(
+          q: q,
+          filterable_columns: filterable_columns,
+          filter_options: filter_options,
+          column_labels: column_labels,
+          base_path: base_path || request.path,
+          preserved_params: current_search_params(q, searchable_columns)
+        ) %>
+      <% end %>
+    </div>
+
+    <%# Active filters indicator %>
+    <% active_filters = current_filter_params(q, filterable_columns).select { |k, v| v.present? } %>
+    <% if active_filters.any? %>
+      <div class="mb-2 crud-active-filters-bar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <% active_filters.each do |col, val| %>
+            <span class="active-filter-pill">
+              <span class="filter-label"><%= column_labels[col] || col.to_s.titleize %>:</span>
+              <span class="filter-value"><%= format_filter_value(val) %></span>
+            </span>
+          <% end %>
+          <%= link_to base_path || request.path, class: 'btn btn-sm btn-outline-danger', data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+            <i class="fas fa-times me-1"></i> Hapus filter
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+
+  <% if records.any? %>
+    <div class="crud-table-wrapper">
+      <%= render(Crud::TableComponent.new(**table_component_args)) %>
+      <div class="crud-pagination">
+        <div class="crud-pagination-links">
+          <%= view_context.paginate records, params: { per_page: per_page_value }, theme: 'bootstrap4' %>
+        </div>
+        <div class="per-page-selector d-none d-sm-flex">
+          <label>Item per halaman:</label>
+          <%= form_tag base_path || view_context.request.path, method: :get, class: 'd-inline-block' do %>
+            <% if q %>
+              <% view_context.params[:q]&.each do |key, value| %>
+                <input type="hidden" name="q[<%= key %>]" value="<%= value %>">
+              <% end %>
+            <% end %>
+            <% if current_sort.present? %>
+              <input type="hidden" name="sort" value="<%= current_sort %>">
+            <% end %>
+            <% if current_direction.present? %>
+              <input type="hidden" name="direction" value="<%= current_direction %>">
+            <% end %>
+            <%= select_tag :per_page, 
+                options_for_select([10, 25, 50, 100], per_page_value),
+                class: 'form-select form-select-sm',
+                style: 'width: auto;',
+                onchange: 'this.form.submit()' %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  <% else %>
+    <div class="crud-empty-state">
+      <div class="crud-empty-state-icon">
+        <i class="fas fa-inbox"></i>
+      </div>
+      <h4>Data Tidak Ditemukan</h4>
+      <p>Belum ada data untuk ditampilkan saat ini.</p>
+      <% if show_new_button && new_path %>
+        <%= link_to new_path, class: 'btn btn-primary', data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+          <i class="fas fa-plus me-1"></i> Buat data pertama Anda
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

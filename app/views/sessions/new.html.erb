@@ -1,0 +1,14 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <%= image_tag app_logo_path, alt: "Skuids Core Logo" %>
+    </div>
+    <div class="login-body">
+      <%= simple_form_for @user, url: login_path, local: true do |f| %>
+        <%= render Shared::FormFieldComponent.new(form: f, field: :username, label: "Username", type: :text, autofocus: true, required: true, placeholder: "Masukkan username Anda", dark_mode: true) %>
+        <%= render Shared::FormFieldComponent.new(form: f, field: :password, label: "Kata Sandi", type: :password, required: true, placeholder: "Masukkan kata sandi Anda", dark_mode: true) %>
+        <%= render Shared::SubmitButtonComponent.new(label: "Masuk", dark_mode: true) %>
+      <% end %>
+    </div>
+  </div>
+</div>

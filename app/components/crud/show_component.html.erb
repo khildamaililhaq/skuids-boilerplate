@@ -1,0 +1,69 @@
+<div class="card crud-show-card">
+  <div class="card-header d-flex flex-wrap align-items-center gap-2">
+    <% if show_header %>
+      <h5 class="mb-0">
+        <i class="fas fa-file-alt me-2"></i>
+        <%= title || record.try(:name) || record.try(:title) || 'Detail' %>
+      </h5>
+    <% end %>
+    <% if show_actions || header_actions.any? %>
+      <div class="crud-show-actions d-flex flex-wrap gap-2 align-items-center ms-auto">
+        <% header_actions.each do |action| %>
+          <%= render_header_action(action) %>
+        <% end %>
+        <% if show_actions %>
+          <% if edit_path %>
+            <%= link_to edit_path, class: 'btn btn-warning btn-sm', data: { turbo_frame: 'main_content' } do %>
+              <i class="fas fa-edit"></i> <span class="d-none d-sm-inline">Ubah</span>
+            <% end %>
+          <% end %>
+          <% if delete_path %>
+            <%= button_to delete_path, method: :delete, form: { class: 'd-inline' }, data: { turbo_confirm: 'Apakah Anda yakin ingin menghapus data ini?', turbo_frame: 'main_content' }, class: 'btn btn-danger btn-sm' do %>
+              <i class="fas fa-trash-alt"></i> <span class="d-none d-sm-inline">Hapus</span>
+            <% end %>
+          <% end %>
+          <% if back_path %>
+            <%= link_to back_path, class: 'btn btn-light btn-sm', data: { turbo_frame: 'main_content' } do %>
+              <i class="fas fa-arrow-left"></i> <span class="d-none d-sm-inline">Kembali</span>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <div class="card-body p-0">
+    <% custom_content = content %>
+    <% if detail_fields.any? || custom_content.present? %>
+      <div class="crud-show-custom px-4 py-3">
+        <% detail_fields.each do |field| %>
+          <%= field %>
+        <% end %>
+        <%= custom_content %>
+      </div>
+    <% end %>
+    <% if show_default_rows || (detail_fields.empty? && custom_content.blank?) %>
+      <% showable_columns.each do |col| %>
+        <div class="crud-show-row">
+          <div class="crud-show-label">
+            <%= column_labels[col] || col.to_s.titleize %>
+          </div>
+          <div class="crud-show-value">
+            <%= resolve_column(record, col) %>
+          </div>
+        </div>
+      <% end %>
+      <div class="crud-show-row">
+        <div class="crud-show-label">
+          <i class="fas fa-calendar-plus me-1"></i>Dibuat
+        </div>
+        <div class="crud-show-value text-muted"><%= helpers.format_localized_datetime(record.created_at) %></div>
+      </div>
+      <div class="crud-show-row">
+        <div class="crud-show-label">
+          <i class="fas fa-calendar-check me-1"></i>Diperbarui
+        </div>
+        <div class="crud-show-value text-muted"><%= helpers.format_localized_datetime(record.updated_at) %></div>
+      </div>
+    <% end %>
+  </div>
+</div>

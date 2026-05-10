@@ -1,0 +1,7 @@
+<turbo-frame id="main_content">
+  <%= page_title "Area Details" %>
+  <div class="container-fluid py-4">
+    <h1>Area Details</h1>
+    <%= render Crud::ShowComponent.new(**show_component_args(@area)) %>
+  </div>
+</turbo-frame>

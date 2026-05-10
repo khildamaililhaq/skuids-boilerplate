@@ -1,0 +1,14 @@
+process_stock_summary_events:
+  cron: "*/5 * * * *"
+  class: "Stocks::ProcessSummaryEventsJob"
+  queue: default
+
+generate_global_summary_report:
+  cron: "59 23 * * *"
+  class: "SummaryReports::GenerateGlobalJob"
+  queue: default
+
+expire_overdue_assignments:
+  cron: "5 0 * * *"
+  class: "Assignments::ExpireOverdueJob"
+  queue: default

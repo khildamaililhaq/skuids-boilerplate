@@ -1,0 +1,389 @@
+<div class="card crud-form-card">
+  <div class="card-header">
+    <h5><i class="fas fa-<%= record.new_record? ? 'plus-circle' : 'pen-to-square' %>"></i><%= form_title %></h5>
+  </div>
+  <div class="card-body">
+    <%= form_with(model: record, url: form_url, local: true, multipart: true, class: 'needs-validation', data: { turbo_frame: 'main_content' }) do |form| %>
+      <% if record.errors.any? %>
+        <div class="crud-error-alert mb-4">
+          <h4><i class="fas fa-exclamation-triangle me-2"></i><%= pluralize(record.errors.count, "error") %> menghalangi penyimpanan data ini:</h4>
+          <ul>
+            <% record.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <!-- Hidden fields -->
+      <% fillable_columns.each do |attr, opts| %>
+        <% if hidden_field?(opts) %>
+          <%= form.hidden_field attr, value: opts[:default] %>
+        <% end %>
+      <% end %>
+
+      <div class="row">
+        <% fillable_columns.each do |attr, opts| %>
+          <% next unless render_field?(attr, opts) %>
+          <% next if hidden_field?(opts) %>
+          <div class="<%= boolean_field?(opts) ? 'col-12' : 'col-12 col-md-6' %> mb-3 mb-md-4">
+            <% if boolean_field?(opts) %>
+              <div class="form-check form-switch">
+                <%= form.check_box attr, class: 'form-check-input', role: 'switch' %>
+                <%= form.label attr, opts[:label] || attr.to_s.titleize, class: 'form-check-label' %>
+              </div>
+            <% elsif searchable_select_field?(opts) %>
+              <%
+                selected_text = nil
+                if opts[:selected_text_method] && record.public_send(attr).present?
+                  parts = opts[:selected_text_method].split('.')
+                  selected_text = record
+                  parts.each do |part|
+                    selected_text = selected_text.try(part)
+                    break if selected_text.nil?
+                  end
+                end
+                resolved_route = opts[:route].is_a?(Proc) ? opts[:route].call(record) : opts[:route]
+              %>
+              <%= render Crud::Forms::SearchableSelectComponent.new(
+                form: form,
+                field_name: attr,
+                label: opts[:label] || attr.to_s.humanize,
+                search_url: resolved_route,
+                display_field: opts[:display_field] || "name",
+                value_field: opts[:value_field] || "id",
+                selected_value: record.public_send(attr),
+                selected_text: selected_text,
+                required: opts[:required] || false,
+                placeholder: opts[:placeholder] || "Cari...",
+                auto_submit: opts[:auto_submit] || false
+              ) %>
+            <% elsif searchable_checklist_field?(opts) %>
+              <%
+                association_name = attr.to_s.gsub(/_ids$/, '').pluralize.to_sym
+                selected_items = record.public_send(association_name) if record.respond_to?(association_name)
+                resolved_route = opts[:route].is_a?(Proc) ? opts[:route].call(record) : opts[:route]
+              %>
+              <%= render Crud::Forms::SearchableChecklistComponent.new(
+                form: form,
+                field_name: attr,
+                label: opts[:label] || attr.to_s.humanize,
+                search_url: resolved_route,
+                display_field: opts[:display_field] || "name",
+                value_field: opts[:value_field] || "id",
+                selected_values: selected_items || [],
+                placeholder: opts[:placeholder] || "Cari dan pilih..."
+              ) %>
+            <% elsif nested_searchable_checklist_field?(opts) %>
+              <%
+                association_name = attr.to_s.gsub(/_attributes$/, '')
+                selected_items = record.public_send(association_name) if record.respond_to?(association_name)
+                resolved_route = opts[:route].is_a?(Proc) ? opts[:route].call(record) : opts[:route]
+              %>
+              <%= render Crud::Forms::NestedSearchableChecklistComponent.new(
+                form: form,
+                field_name: attr,
+                label: opts[:label] || attr.to_s.humanize,
+                search_url: resolved_route,
+                display_field: opts[:display_field] || "name",
+                nested_key: opts[:nested_key] || "area_id",
+                selected_values: selected_items || [],
+                placeholder: opts[:placeholder] || "Cari dan pilih..."
+              ) %>
+            <% elsif map_picker_field?(opts) %>
+              <%= render Crud::Forms::MapPickerComponent.new(
+                form: form,
+                lat_field: :lat,
+                long_field: :long,
+                label: opts[:label] || "Lokasi",
+                current_lat: record.lat,
+                current_long: record.long,
+                allow_manual: map_picker_allow_manual?(opts)
+              ) %>
+            <% else %>
+              <%= form.label attr, opts[:label] || attr.to_s.titleize, class: 'form-label' %>
+              <% if select_field?(opts) %>
+                <%= form.select attr, field_options(opts), { prompt: field_prompt(opts) || 'Pilih' }, class: 'form-select' %>
+              <% elsif textarea_field?(opts) %>
+                <%= form.text_area attr, class: 'form-control', placeholder: field_placeholder(opts), rows: opts[:rows] || 3 %>
+              <% elsif currency_field?(opts) %>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="fas fa-money-bill-wave"></i></span>
+                  <span class="input-group-text">Rp</span>
+                  <%= form.text_field attr, class: 'form-control', placeholder: field_placeholder(opts), data: { controller: 'currency-input', action: 'input->currency-input#input' } %>
+                </div>
+              <% elsif file_field?(opts) %>
+                <div class="input-group">
+                  <span class="input-group-text"><i class="fas fa-file-upload"></i></span>
+                  <%= form.file_field attr, class: 'form-control', accept: opts[:accept] || 'image/*,.pdf' %>
+                </div>
+                <% if record.persisted? && record.respond_to?(attr) && record.public_send(attr).attached? %>
+                  <div class="mt-2">
+                    <small class="text-muted">File saat ini: </small>
+                    <% attachment = record.public_send(attr) %>
+                    <% if attachment.content_type&.start_with?('image/') %>
+                      <%= image_tag attachment, style: "max-height: 100px; max-width: 200px;", class: "img-thumbnail" %>
+                    <% else %>
+                      <%= link_to attachment.filename.to_s, rails_blob_path(attachment, disposition: :inline), target: "_blank", class: "text-primary" %>
+                    <% end %>
+                  </div>
+                <% end %>
+              <% else %>
+                <% input_type = input_type_for(opts[:type]) %>
+                <% if input_type == :email %>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                    <%= form.email_field attr, class: 'form-control', placeholder: field_placeholder(opts) %>
+                  </div>
+                <% elsif input_type == :tel %>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-phone"></i></span>
+                    <%= form.telephone_field attr, class: 'form-control', placeholder: field_placeholder(opts) %>
+                  </div>
+                <% elsif input_type == :number %>
+                  <%= form.number_field attr, class: 'form-control', placeholder: field_placeholder(opts), step: opts[:step] || 'any' %>
+                <% elsif input_type == :date %>
+                  <%= form.date_field attr, class: 'form-control' %>
+                <% elsif input_type == :datetime_local %>
+                  <% datetime_options = {
+                    class: 'form-control',
+                    value: helpers.format_localized_datetime_input(form.object.public_send(attr))
+                  } %>
+                  <% datetime_options[:min] = opts[:min] if opts[:min].present? %>
+                  <% datetime_options[:max] = opts[:max] if opts[:max].present? %>
+                  <% datetime_options[:step] = opts[:step] if opts[:step].present? %>
+                  <% datetime_options[:data] = opts[:data] if opts[:data].present? %>
+                  <%= form.datetime_local_field attr, **datetime_options %>
+                <% elsif input_type == :password %>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                    <%= form.password_field attr, class: 'form-control', placeholder: field_placeholder(opts) %>
+                  </div>
+                <% else %>
+                  <%= form.text_field attr, class: 'form-control', placeholder: field_placeholder(opts) %>
+                <% end %>
+              <% end %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+
+      <hr class="my-3 my-md-4">
+
+      <% if has_nested_attributes? %>
+        <% nested_attributes.each do |association_name, config| %>
+          <div class="nested-attributes-section mb-4" data-controller="nested-items" data-association="<%= association_name %>">
+            <h6 class="mb-3">
+              <i class="fas fa-list me-2"></i><%= config[:label] || association_name.to_s.humanize.pluralize %>
+            </h6>
+
+            <%# ===== DESKTOP: Table layout (≥ 768px) ===== %>
+            <div class="d-none d-md-block table-responsive mb-3">
+              <table class="table table-sm table-bordered">
+                <thead class="table-light">
+                  <tr>
+                    <% config[:columns]&.each do |col_name, col_config| %>
+                      <% next if col_config[:type] == :hidden %>
+                      <th><%= col_config[:label] || col_name.to_s.titleize %></th>
+                    <% end %>
+                    <th style="width: 80px;" class="text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody data-association="<%= association_name %>">
+                  <%= form.fields_for association_name, nested_items(association_name) || [] do |item_form| %>
+                    <tr class="nested-item-row" data-index="<%= item_form.index %>">
+                      <% if item_form.object.persisted? %>
+                        <%= item_form.hidden_field :id %>
+                      <% end %>
+                      <% config[:columns]&.each do |col_name, col_config| %>
+                        <% if col_config[:type] == :hidden %>
+                          <%= item_form.hidden_field col_name, value: col_config[:default] %>
+                        <% end %>
+                      <% end %>
+                      <% config[:columns]&.each do |col_name, col_config| %>
+                        <% next if col_config[:type] == :hidden %>
+                        <td>
+                          <% case col_config[:type] %>
+                          <% when :number %>
+                            <%= item_form.number_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder], step: col_config[:step] || 'any', data: { action: 'change->nested-items#calculateTotal' } %>
+                          <% when :select %>
+                            <%= item_form.select col_name, col_config[:options] || [], { prompt: 'Pilih' }, class: 'form-select form-select-sm' %>
+                          <% when :searchable_select %>
+                            <%
+                              resolved_route = col_config[:route].is_a?(Proc) ? col_config[:route].call : col_config[:route]
+                              association_name_for_display = col_name.to_s.gsub(/_id$/, '')
+                              display_value = begin
+                                associated_record = item_form.object.public_send(association_name_for_display)
+                                associated_record&.public_send(col_config[:display_field] || 'name')
+                              rescue
+                                ''
+                              end
+                            %>
+                            <div class="nested-searchable-select-wrapper" data-controller="nested-searchable-select"
+                                 data-nested-searchable-select-url-value="<%= resolved_route %>"
+                                 data-nested-searchable-select-field-name-value="<%= col_name %>">
+                              <%= item_form.hidden_field col_name, class: 'nested-select-value' %>
+                              <input type="text"
+                                     class="form-control form-control-sm nested-select-input"
+                                     placeholder="<%= col_config[:placeholder] %>"
+                                     value="<%= display_value %>"
+                                     autocomplete="off"
+                                     data-action="input->nested-searchable-select#search">
+                              <ul class="list-group nested-select-results" style="display: none; max-height: 200px; overflow-y: auto; position: absolute; width: 100%; z-index: 1000;"></ul>
+                            </div>
+                          <% when :currency %>
+                            <%= item_form.text_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder], data: { controller: 'currency-input', action: 'input->currency-input#input' } %>
+                          <% when :text %>
+                            <%= item_form.text_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder] %>
+                          <% else %>
+                            <%= item_form.text_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder] %>
+                          <% end %>
+                        </td>
+                      <% end %>
+                      <td class="text-center">
+                        <%= item_form.hidden_field :_destroy %>
+                        <button type="button" class="btn btn-sm btn-danger" data-action="click->nested-items#removeRow">
+                          <i class="fas fa-trash"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  <% end %>
+
+                  <%= render Crud::NestedItemTemplateComponent.new(form: form, association_name: association_name, config: config) %>
+                </tbody>
+              </table>
+            </div>
+
+            <%# ===== MOBILE: Card layout (< 768px) ===== %>
+            <div class="d-md-none mb-3" data-nested-mobile="<%= association_name %>">
+              <%= form.fields_for association_name, nested_items(association_name) || [] do |item_form| %>
+                <div class="card mb-2 nested-item-card nested-item-row" data-index="<%= item_form.index %>">
+                  <div class="card-body p-3">
+                    <% if item_form.object.persisted? %>
+                      <%= item_form.hidden_field :id %>
+                    <% end %>
+                    <% config[:columns]&.each do |col_name, col_config| %>
+                      <% if col_config[:type] == :hidden %>
+                        <%= item_form.hidden_field col_name, value: col_config[:default] %>
+                      <% end %>
+                    <% end %>
+                    <% config[:columns]&.each do |col_name, col_config| %>
+                      <% next if col_config[:type] == :hidden %>
+                      <div class="mb-2">
+                        <label class="form-label form-label-sm mb-1 text-muted"><%= col_config[:label] || col_name.to_s.titleize %></label>
+                        <% case col_config[:type] %>
+                        <% when :number %>
+                          <%= item_form.number_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder], step: col_config[:step] || 'any', data: { action: 'change->nested-items#calculateTotal' } %>
+                        <% when :select %>
+                          <%= item_form.select col_name, col_config[:options] || [], { prompt: 'Pilih' }, class: 'form-select form-select-sm' %>
+                        <% when :searchable_select %>
+                          <%
+                            resolved_route = col_config[:route].is_a?(Proc) ? col_config[:route].call : col_config[:route]
+                            association_name_for_display = col_name.to_s.gsub(/_id$/, '')
+                            display_value = begin
+                              associated_record = item_form.object.public_send(association_name_for_display)
+                              associated_record&.public_send(col_config[:display_field] || 'name')
+                            rescue
+                              ''
+                            end
+                          %>
+                          <div class="nested-searchable-select-wrapper" data-controller="nested-searchable-select"
+                               data-nested-searchable-select-url-value="<%= resolved_route %>"
+                               data-nested-searchable-select-field-name-value="<%= col_name %>">
+                            <%= item_form.hidden_field col_name, class: 'nested-select-value' %>
+                            <input type="text"
+                                   class="form-control form-control-sm nested-select-input"
+                                   placeholder="<%= col_config[:placeholder] %>"
+                                   value="<%= display_value %>"
+                                   autocomplete="off"
+                                   data-action="input->nested-searchable-select#search">
+                            <ul class="list-group nested-select-results" style="display: none; max-height: 200px; overflow-y: auto; position: absolute; width: 100%; z-index: 1000;"></ul>
+                          </div>
+                        <% when :currency %>
+                          <%= item_form.text_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder], data: { controller: 'currency-input', action: 'input->currency-input#input' } %>
+                        <% when :text %>
+                          <%= item_form.text_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder] %>
+                        <% else %>
+                          <%= item_form.text_field col_name, class: 'form-control form-control-sm', placeholder: col_config[:placeholder] %>
+                        <% end %>
+                      </div>
+                    <% end %>
+                    <div class="text-end mt-2">
+                      <%= item_form.hidden_field :_destroy %>
+                      <button type="button" class="btn btn-sm btn-outline-danger" data-action="click->nested-items#removeRow">
+                        <i class="fas fa-trash me-1"></i> Hapus
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              <% end %>
+
+              <%# Mobile card template (hidden) — uses data-template-name instead of name so inputs never submit %>
+              <div class="card mb-2 nested-item-card nested-item-row nested-item-template" data-index="NEW_RECORD" data-association="<%= association_name %>" style="display: none;">
+                <div class="card-body p-3">
+                  <% config[:columns]&.each do |col_name, col_config| %>
+                    <% if col_config[:type] == :hidden %>
+                      <input type="hidden" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" value="<%= col_config[:default] %>">
+                    <% end %>
+                  <% end %>
+                  <% config[:columns]&.each do |col_name, col_config| %>
+                    <% next if col_config[:type] == :hidden %>
+                    <div class="mb-2">
+                      <label class="form-label form-label-sm mb-1 text-muted"><%= col_config[:label] || col_name.to_s.titleize %></label>
+                      <% case col_config[:type] %>
+                      <% when :number %>
+                        <input type="number" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]"
+                               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>"
+                               step="<%= col_config[:step] || 'any' %>" data-action="change->nested-items#calculateTotal">
+                      <% when :select %>
+                        <select data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" class="form-select form-select-sm">
+                          <option value="">Pilih</option>
+                          <% (col_config[:options] || []).each do |opt| %>
+                            <option value="<%= opt.is_a?(Array) ? opt[1] : opt %>"><%= opt.is_a?(Array) ? opt[0] : opt %></option>
+                          <% end %>
+                        </select>
+                      <% when :searchable_select %>
+                        <div class="nested-searchable-select-wrapper" data-controller="nested-searchable-select"
+                             data-nested-searchable-select-url-value="<%= col_config[:route].is_a?(Proc) ? col_config[:route].call : col_config[:route] %>"
+                             data-nested-searchable-select-field-name-value="<%= col_name %>">
+                          <input type="hidden" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" class="nested-select-value">
+                          <input type="text" class="form-control form-control-sm nested-select-input" placeholder="<%= col_config[:placeholder] %>"
+                                 autocomplete="off" data-action="input->nested-searchable-select#search">
+                          <ul class="list-group nested-select-results" style="display: none; max-height: 200px; overflow-y: auto; position: absolute; width: 100%; z-index: 1000;"></ul>
+                        </div>
+                      <% when :currency %>
+                        <input type="number" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]"
+                               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>" step="0.01" min="0">
+                      <% else %>
+                        <input type="text" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]"
+                               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>">
+                      <% end %>
+                    </div>
+                  <% end %>
+                  <div class="text-end mt-2">
+                    <input type="hidden" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][_destroy]" value="0">
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-action="click->nested-items#removeRow">
+                      <i class="fas fa-trash me-1"></i> Hapus
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-sm btn-outline-primary" data-action="click->nested-items#addRow" data-association="<%= association_name %>">
+              <i class="fas fa-plus me-1"></i>Tambah <%= config[:item_label] || association_name.to_s.singularize.titleize %>
+            </button>
+          </div>
+        <% end %>
+      <% end %>
+
+      <hr class="my-3 my-md-4">
+      <div class="d-flex flex-column flex-sm-row gap-2">
+        <%= link_to cancel_url, class: 'btn btn-secondary', data: { turbo_frame: 'main_content' } do %>
+          <i class="fas fa-times me-1"></i> Batal
+        <% end %>
+        <%= form.submit submit_label, class: 'btn btn-primary' %>
+      </div>
+    <% end %>
+  </div>
+</div>

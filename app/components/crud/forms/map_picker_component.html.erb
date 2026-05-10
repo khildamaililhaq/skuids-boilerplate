@@ -1,0 +1,46 @@
+<div class="mb-3" 
+     data-controller="map-picker"
+  data-map-picker-lat-value="<%= @current_lat %>"
+  data-map-picker-long-value="<%= @current_long %>"
+  data-map-picker-allow-manual-value="<%= @allow_manual %>">
+  
+  <label class="form-label"><%= @label %></label>
+  
+  <div class="row mb-2">
+    <div class="col-md-6">
+      <%= @form.label @lat_field, "Latitude", class: "form-label small" %>
+      <%= @form.number_field @lat_field, 
+          class: "form-control", 
+          id: lat_input_id,
+          step: "any",
+          min: -90,
+          max: 90,
+          required: true,
+          readonly: !@allow_manual,
+          data: { map_picker_target: "latInput" } 
+      %>
+    </div>
+    <div class="col-md-6">
+      <%= @form.label @long_field, "Longitude", class: "form-label small" %>
+      <%= @form.number_field @long_field, 
+          class: "form-control", 
+          id: long_input_id,
+          step: "any",
+          min: -180,
+          max: 180,
+          required: true,
+          readonly: !@allow_manual,
+          data: { map_picker_target: "longInput" } 
+      %>
+    </div>
+  </div>
+
+  <div id="<%= map_id %>" 
+       style="height: 400px; width: 100%; border-radius: 8px;"
+       data-map-picker-target="map">
+  </div>
+  
+  <small class="form-text text-muted">
+    Click on the map to set the location, or drag the marker to adjust.
+  </small>
+</div>

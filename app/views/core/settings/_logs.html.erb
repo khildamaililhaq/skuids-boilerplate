@@ -1,0 +1,80 @@
+<% user = local_assigns[:user] %>
+<% versions = local_assigns[:versions] || [] %>
+<div class="card crud-show-card">
+  <div class="card-header">
+    <h5><i class="fas fa-history me-2"></i>Activity Logs</h5>
+  </div>
+  <div class="card-body p-0">
+    <div class="alert alert-info border-0 m-3">
+      <i class="fas fa-info-circle me-2"></i>
+      Your recent account activities and changes.
+    </div>
+    
+    <% if versions.any? %>
+      <div class="table-responsive">
+        <table class="table table-hover crud-table mb-0">
+          <thead>
+            <tr>
+              <th><i class="fas fa-clock me-2"></i>Date & Time</th>
+              <th><i class="fas fa-bolt me-2"></i>Event</th>
+              <th><i class="fas fa-info me-2"></i>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% versions.each do |version| %>
+              <tr>
+                <td>
+                  <span class="text-muted"><%= format_localized_date(version.created_at) %></span>
+                  <br>
+                  <small class="text-muted"><%= format_localized_time(version.created_at) %></small>
+                </td>
+                <td>
+                  <% case version.event %>
+                  <% when 'create' %>
+                    <span class="badge bg-success"><i class="fas fa-plus me-1"></i>Created</span>
+                  <% when 'update' %>
+                    <span class="badge bg-info"><i class="fas fa-edit me-1"></i>Updated</span>
+                  <% when 'destroy' %>
+                    <span class="badge bg-danger"><i class="fas fa-trash me-1"></i>Deleted</span>
+                  <% end %>
+                </td>
+                <td>
+                  <% if version.event == 'update' && version.object %>
+                    <% begin %>
+                      <% old_data = YAML.load(version.object) rescue {} %>
+                      <% changed_fields = [] %>
+                      <% if old_data.is_a?(Hash) %>
+                        <% current_data = version.item.attributes rescue {} %>
+                        <% old_data.each do |key, old_value| %>
+                          <% new_value = current_data[key.to_s] %>
+                          <% if old_value != new_value && !['id', 'created_at', 'updated_at', 'encrypted_password'].include?(key.to_s) %>
+                            <% changed_fields << "#{key.to_s.humanize}" %>
+                          <% end %>
+                        <% end %>
+                      <% end %>
+                      <% if changed_fields.any? %>
+                        <span class="text-muted">Changed: </span><strong><%= changed_fields.join(', ') %></strong>
+                      <% else %>
+                        <span class="text-muted">Profile updated</span>
+                      <% end %>
+                    <% rescue %>
+                      <span class="text-muted">Profile updated</span>
+                    <% end %>
+                  <% else %>
+                    <span class="text-muted"><%= version.event.humanize %> profile</span>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <div class="crud-empty-state m-4">
+        <i class="fas fa-clipboard-list"></i>
+        <h4>No Activity Logs</h4>
+        <p>No activity has been recorded yet.</p>
+      </div>
+    <% end %>
+  </div>
+</div>

@@ -1,0 +1,111 @@
+<% c = self %>
+  <%# Desktop view (hidden on mobile) %>
+  <div class="d-none d-md-block">
+    <table class="crud-table">
+      <thead>
+        <tr>
+          <% c.displayable_columns.each do |column| %>
+            <th>
+              <% if c.sortable?(column) %>
+                <a href="<%= c.sort_url(column) %>" data-turbo-action="advance">
+                  <%= c.column_labels[column] || column.to_s.titleize %>
+                  <span class="sort-icon"><%= c.sort_icon(column).html_safe %></span>
+                </a>
+              <% else %>
+                <%= c.column_labels[column] || column.to_s.titleize %>
+              <% end %>
+            </th>
+          <% end %>
+          <% if c.has_actions? %>
+            <th class="actions-cell">Actions</th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% c.records.each do |record| %>
+          <tr>
+            <% c.displayable_columns.each do |column| %>
+              <td><%= c.resolve_column(record, column) %></td>
+            <% end %>
+            <% if c.has_actions? %>
+              <td class="actions-cell">
+                <%# Standard show/edit/delete actions %>
+                <% if c.show_path %>
+                  <%= link_to c.show_path.call(record), class: 'btn btn-sm btn-outline-secondary', data: { turbo_frame: 'main_content' } do %>
+                    <i class="fas fa-eye"></i>
+                  <% end %>
+                <% end %>
+                <% if c.edit_path && (!c.can_update_proc || c.can_update_proc.call(record)) %>
+                  <%= link_to c.edit_path.call(record), class: 'btn btn-sm btn-outline-primary', data: { turbo_frame: 'main_content' } do %>
+                    <i class="fas fa-pencil-alt"></i>
+                  <% end %>
+                <% end %>
+                <% if c.delete_path && (!c.can_update_proc || c.can_update_proc.call(record)) %>
+                  <%= link_to c.delete_path.call(record), class: 'btn btn-sm btn-outline-danger', data: { turbo_method: :delete, turbo_confirm: 'Are you sure?' } do %>
+                    <i class="fas fa-trash-alt"></i>
+                  <% end %>
+                <% end %>
+                <%# Custom actions defined in controller %>
+                <% c.actions_config.each do |action| %>
+                  <%= c.render_action(action, record) %>
+                <% end %>
+                <%# Custom actions passed as blocks %>
+                <% c.actions.each do |action| %>
+                  <%= action.call(record) %>
+                <% end %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <%# Mobile card view (hidden on desktop) %>
+  <div class="d-md-none crud-card-list">
+    <% c.records.each do |record| %>
+      <div class="crud-card-item">
+        <div class="crud-card-header">
+          <h3 class="crud-card-title">
+            <%= c.resolve_column(record, c.card_title_column) %>
+          </h3>
+          <% if c.show_path %>
+            <%= link_to c.show_path.call(record), class: 'btn btn-sm btn-light', data: { turbo_frame: 'main_content' } do %>
+              <i class="fas fa-chevron-right"></i>
+            <% end %>
+          <% end %>
+        </div>
+        <div class="crud-card-body">
+          <% c.card_body_columns.each do |column| %>
+            <div class="crud-card-field">
+              <span class="crud-card-label"><%= c.column_labels[column] || column.to_s.titleize %></span>
+              <span class="crud-card-value"><%= c.resolve_column(record, column) %></span>
+            </div>
+          <% end %>
+        </div>
+        <% if c.has_actions? %>
+          <div class="crud-card-actions">
+            <%# Standard edit/delete actions %>
+            <% if c.edit_path && (!c.can_update_proc || c.can_update_proc.call(record)) %>
+              <%= link_to c.edit_path.call(record), class: 'btn btn-sm btn-primary', data: { turbo_frame: 'main_content' } do %>
+                <i class="fas fa-pencil-alt me-1"></i> Edit
+              <% end %>
+            <% end %>
+            <% if c.delete_path && (!c.can_update_proc || c.can_update_proc.call(record)) %>
+              <%= link_to c.delete_path.call(record), class: 'btn btn-sm btn-danger', data: { turbo_method: :delete, turbo_confirm: 'Are you sure?' } do %>
+                <i class="fas fa-trash-alt me-1"></i> Hapus
+              <% end %>
+            <% end %>
+            <%# Custom actions defined in controller %>
+            <% c.actions_config.each do |action| %>
+              <%= c.render_action(action, record, mobile: true) %>
+            <% end %>
+            <%# Custom actions passed as blocks %>
+            <% c.actions.each do |action| %>
+              <%= action.call(record) %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>

@@ -1,0 +1,72 @@
+<turbo-frame id="main_content">
+  <%= page_title "Notification" %>
+  
+  <div class="container-fluid py-4">
+    <!-- Action Buttons -->
+    <div class="row mb-3">
+      <div class="col-12">
+        <div class="btn-group" role="group">
+          <%= link_to core_notifications_path, class: "btn btn-outline-secondary", data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+            <i class="fas fa-arrow-left me-1"></i> Back
+          <% end %>
+          <% unless @notification.read? %>
+            <%= button_to mark_as_read_core_notification_path(@notification), 
+                method: :patch, 
+                class: "btn btn-outline-primary",
+                data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+              <i class="fas fa-check-circle me-1"></i> Mark as Read
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notification Content -->
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <strong>Message:</strong>
+            <p><%= @notification.message %></p>
+          </div>
+          <div class="col-md-6">
+            <strong>Status:</strong>
+            <% if @notification.read? %>
+              <p><span class="badge bg-success"><i class="fas fa-check-circle me-1"></i> Read</span></p>
+            <% else %>
+              <p><span class="badge bg-warning"><i class="fas fa-envelope me-1"></i> Unread</span></p>
+            <% end %>
+          </div>
+        </div>
+
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <strong>Date:</strong>
+            <p><%= l @notification.created_at, format: :long %></p>
+          </div>
+          <div class="col-md-6">
+            <strong>Resource Type:</strong>
+            <p>
+              <% if @notification.notifiable_type.present? %>
+                <code><%= @notification.notifiable_type %></code>
+              <% else %>
+                <span class="text-muted">—</span>
+              <% end %>
+            </p>
+          </div>
+        </div>
+
+        <% if @notification.notifiable.present? %>
+          <div class="row">
+            <div class="col-12">
+              <strong>Related Resource:</strong>
+              <p>
+                <%= render "notifications/resource_link", notification: @notification, context: :core %>
+              </p>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</turbo-frame>

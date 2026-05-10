@@ -1,0 +1,9 @@
+<div class="mb-3">
+  <%= @form.label @field, @label, class: "form-label #{@dark_mode ? 'text-light' : ''}" if @label %>
+  <%= @form.text_field @field, type: @type, autofocus: @autofocus, required: @required, placeholder: @placeholder, class: "form-control #{@dark_mode ? 'form-control-dark' : ''}" %>
+  <% if @form.object.errors[@field].present? %>
+    <div class="invalid-feedback d-block">
+      <%= @form.object.errors[@field].to_sentence %>
+    </div>
+  <% end %>
+</div>

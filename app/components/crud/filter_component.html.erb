@@ -1,0 +1,183 @@
+<%# ===== MOBILE: Offcanvas trigger button (< 768px) ===== %>
+<div class="d-md-none">
+  <button class="crud-filter-trigger"
+          type="button"
+          data-bs-toggle="offcanvas"
+          data-bs-target="#filterOffcanvas"
+          aria-controls="filterOffcanvas">
+    <span class="crud-filter-trigger-left">
+      <i class="fas fa-sliders"></i>
+      <span>Filter</span>
+    </span>
+    <% if active_filter_count > 0 %>
+      <span class="crud-filter-trigger-count"><%= active_filter_count %> aktif</span>
+    <% else %>
+      <i class="fas fa-chevron-up" style="font-size:0.75rem;color:var(--crud-text-subtle);"></i>
+    <% end %>
+  </button>
+</div>
+
+<%# ===== MOBILE: Offcanvas bottom sheet (< 768px) ===== %>
+<div class="offcanvas offcanvas-bottom d-md-none crud-filter-offcanvas" tabindex="-1" id="filterOffcanvas" aria-labelledby="filterOffcanvasLabel">
+  <div class="offcanvas-header">
+    <h5 class="offcanvas-title" id="filterOffcanvasLabel">
+      <i class="fas fa-filter me-2"></i> Filter
+      <% if active_filter_count > 0 %>
+        <span class="badge bg-primary rounded-pill ms-2"><%= active_filter_count %></span>
+      <% end %>
+    </h5>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body" data-controller="filter" style="overflow: visible;">
+    <div class="mb-3" data-filter-target="activeFilters"></div>
+    <%= form_tag base_path, method: :get, class: 'row g-3', style: 'overflow: visible;', data: { filter_target: 'form', action: 'change->filter#filterInputChanged' } do %>
+      <% preserved_params.each do |key, value| %>
+        <% if value.is_a?(Hash) %>
+          <% value.each do |inner_key, inner_value| %>
+            <input type="hidden" name="<%= key %>[<%= inner_key %>]" value="<%= inner_value %>">
+          <% end %>
+        <% else %>
+          <input type="hidden" name="<%= key %>" value="<%= value %>">
+        <% end %>
+      <% end %>
+      <% if defined?(view_context) && view_context.params[:per_page].present? && !preserved_params.key?(:per_page) && !preserved_params.key?('per_page') %>
+        <input type="hidden" name="per_page" value="<%= view_context.params[:per_page] %>">
+      <% end %>
+
+      <% filterable_columns.each do |col| %>
+        <% if col.is_a?(Hash) %>
+          <% field = col.keys.first %>
+          <% filter_type = col.values.first %>
+          <% if filter_type == :date_range %>
+            <div class="col-6">
+              <%= label_tag "q[#{field}_gteq]", (column_labels[field] || field.to_s.titleize) + ' Dari', class: 'form-label' %>
+              <%= date_field_tag "q[#{field}_gteq]", filter_value("#{field}_gteq", type: :date), class: 'form-control', data: { filter_target: 'filterInput' } %>
+            </div>
+            <div class="col-6">
+              <%= label_tag "q[#{field}_lteq]", (column_labels[field] || field.to_s.titleize) + ' Sampai', class: 'form-label' %>
+              <%= date_field_tag "q[#{field}_lteq]", filter_value("#{field}_lteq", type: :date), class: 'form-control', data: { filter_target: 'filterInput' } %>
+            </div>
+          <% elsif filter_type == :number_range || filter_type == :price_range %>
+            <div class="col-6">
+              <%= label_tag "q[#{field}_gteq]", (column_labels[field] || field.to_s.titleize) + ' Min', class: 'form-label' %>
+              <% if filter_type == :price_range %>
+                <div class="input-group">
+                  <span class="input-group-text">Rp</span>
+                  <%= number_field_tag "q[#{field}_gteq]", filter_value("#{field}_gteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: '1', min: '0' %>
+                </div>
+              <% else %>
+                <%= number_field_tag "q[#{field}_gteq]", filter_value("#{field}_gteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: 'any' %>
+              <% end %>
+            </div>
+            <div class="col-6">
+              <%= label_tag "q[#{field}_lteq]", (column_labels[field] || field.to_s.titleize) + ' Maks', class: 'form-label' %>
+              <% if filter_type == :price_range %>
+                <div class="input-group">
+                  <span class="input-group-text">Rp</span>
+                  <%= number_field_tag "q[#{field}_lteq]", filter_value("#{field}_lteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: '1', min: '0' %>
+                </div>
+              <% else %>
+                <%= number_field_tag "q[#{field}_lteq]", filter_value("#{field}_lteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: 'any' %>
+              <% end %>
+            </div>
+          <% elsif filter_type == :searchable_select %>
+            <%= render searchable_filter_component(field, container_class: 'col-12', input_id: "q_#{field}_search_mobile") %>
+          <% end %>
+        <% else %>
+          <div class="col-12">
+            <%= label_tag "q[#{col}]", (column_labels[col] || col.to_s.titleize), class: 'form-label' %>
+            <%= select_tag "q[#{col}]",
+                options_for_select(filter_options[col] || [], filter_value(col)),
+                include_blank: "Semua #{column_labels[col] || col.to_s.titleize}",
+                class: 'form-select',
+                data: { filter_target: 'filterInput' } %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <div class="col-12 d-grid mt-2">
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-check me-1"></i> Terapkan Filter
+        </button>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<%# ===== DESKTOP: Flat filter toolbar (≥ 768px) ===== %>
+<div class="crud-filter-bar d-none d-md-block" data-controller="filter">
+  <span class="crud-filter-bar-icon">
+    <i class="fas fa-filter"></i>
+    <span class="d-none d-lg-inline">Filter</span>
+  </span>
+
+  <%= form_tag base_path, method: :get, class: 'crud-filter-form', data: { filter_target: 'form', action: 'change->filter#filterInputChanged' } do %>
+    <%# Preserved params (i.e., the search query) %>
+    <% if preserved_params[:q].is_a?(Hash) %>
+      <% preserved_params[:q].each do |key, value| %>
+        <input type="hidden" name="q[<%= key %>]" value="<%= value %>">
+      <% end %>
+    <% end %>
+    <% if defined?(view_context) && view_context.params[:per_page].present? %>
+      <input type="hidden" name="per_page" value="<%= view_context.params[:per_page] %>">
+    <% end %>
+
+    <%# Render each filter field %>
+    <% filterable_columns.each do |col| %>
+      <% if col.is_a?(Hash) %>
+        <% field = col.keys.first %>
+        <% filter_type = col.values.first %>
+        
+        <% if filter_type == :date_range %>
+          <div class="crud-filter-item filter-item-date-range">
+            <%= label_tag "q[#{field}_gteq]", (column_labels[field] || field.to_s.titleize) + ' Dari', class: 'form-label' %>
+            <%= date_field_tag "q[#{field}_gteq]", filter_value("#{field}_gteq", type: :date), class: 'form-control', data: { filter_target: 'filterInput' } %>
+          </div>
+          <div class="crud-filter-item filter-item-date-range">
+            <%= label_tag "q[#{field}_lteq]", (column_labels[field] || field.to_s.titleize) + ' Sampai', class: 'form-label' %>
+            <%= date_field_tag "q[#{field}_lteq]", filter_value("#{field}_lteq", type: :date), class: 'form-control', data: { filter_target: 'filterInput' } %>
+          </div>
+        <% elsif filter_type == :number_range || filter_type == :price_range %>
+          <div class="crud-filter-item">
+            <%= label_tag "q[#{field}_gteq]", (column_labels[field] || field.to_s.titleize) + ' Min', class: 'form-label' %>
+            <% if filter_type == :price_range %>
+              <div class="input-group">
+                <span class="input-group-text">Rp</span>
+                <%= number_field_tag "q[#{field}_gteq]", filter_value("#{field}_gteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: '1', min: '0' %>
+              </div>
+            <% else %>
+              <%= number_field_tag "q[#{field}_gteq]", filter_value("#{field}_gteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: 'any' %>
+            <% end %>
+          </div>
+          <div class="crud-filter-item">
+            <%= label_tag "q[#{field}_lteq]", (column_labels[field] || field.to_s.titleize) + ' Maks', class: 'form-label' %>
+            <% if filter_type == :price_range %>
+              <div class="input-group">
+                <span class="input-group-text">Rp</span>
+                <%= number_field_tag "q[#{field}_lteq]", filter_value("#{field}_lteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: '1', min: '0' %>
+              </div>
+            <% else %>
+              <%= number_field_tag "q[#{field}_lteq]", filter_value("#{field}_lteq"), class: 'form-control', data: { filter_target: 'filterInput' }, step: 'any' %>
+            <% end %>
+          </div>
+        <% elsif filter_type == :searchable_select %>
+          <%= render searchable_filter_component(field, container_class: 'crud-filter-item', input_id: "q_#{field}_search_desktop") %>
+        <% end %>
+      <% else %>
+        <div class="crud-filter-item">
+          <%= label_tag "q[#{col}]", (column_labels[col] || col.to_s.titleize), class: 'form-label' %>
+          <%= select_tag "q[#{col}]",
+              options_for_select(filter_options[col] || [], filter_value(col)),
+              include_blank: "Semua",
+              class: 'form-select',
+              data: { filter_target: 'filterInput' } %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <%# The submit button is part of the form but styled separately to align correctly %>
+    <button type="submit" class="btn btn-sm btn-primary btn-submit-filter">
+      <i class="fas fa-check"></i>
+    </button>
+  <% end %>
+</div>

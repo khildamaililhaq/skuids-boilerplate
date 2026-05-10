@@ -1,0 +1,64 @@
+<% user = local_assigns[:user] %>
+<div class="card crud-form-card">
+  <div class="card-header">
+    <h5><i class="fas fa-lock me-2"></i>Ubah Kata Sandi</h5>
+  </div>
+  <div class="card-body">
+    <div class="alert alert-info border-0 mb-4">
+      <i class="fas fa-info-circle me-2"></i>
+      Perbarui kata sandi Anda untuk menjaga keamanan akun.
+    </div>
+    
+    <%= form_with model: user, url: update_password_core_settings_path, method: :patch, local: true do |f| %>
+      <% if user.errors.any? %>
+        <div class="crud-error-alert mb-4">
+          <h4><i class="fas fa-exclamation-triangle me-2"></i>Mohon perbaiki kesalahan berikut:</h4>
+          <ul>
+            <% user.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div class="row">
+        <div class="col-md-6 mb-4">
+          <%= f.label :current_password, class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-key"></i></span>
+            <%= f.password_field :current_password, class: "form-control", placeholder: "Masukkan kata sandi saat ini", autocomplete: "current-password" %>
+          </div>
+          <small class="form-text text-muted">Kami memerlukan kata sandi saat ini untuk mengonfirmasi perubahan</small>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-4">
+          <%= f.label :password, "Kata Sandi Baru", class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-lock"></i></span>
+            <%= f.password_field :password, class: "form-control", placeholder: "Masukkan kata sandi baru", autocomplete: "new-password" %>
+          </div>
+          <small class="form-text text-muted">Minimal 6 karakter</small>
+        </div>
+
+        <div class="col-md-6 mb-4">
+          <%= f.label :password_confirmation, class: "form-label" %>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fas fa-lock"></i></span>
+            <%= f.password_field :password_confirmation, class: "form-control", placeholder: "Konfirmasi kata sandi baru", autocomplete: "new-password" %>
+          </div>
+        </div>
+      </div>
+
+      <hr class="my-4">
+
+      <div class="d-flex gap-2 justify-content-end">
+        <%= link_to core_dashboard_path, class: "btn btn-secondary" do %>
+          <i class="fas fa-times me-1"></i> Batal
+        <% end %>
+        <%= f.submit "Perbarui Kata Sandi", class: "btn btn-primary" %>
+      </div>
+    <% end %>
+  </div>
+</div>

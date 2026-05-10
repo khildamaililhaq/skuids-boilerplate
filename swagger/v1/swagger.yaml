@@ -1,0 +1,3990 @@
+---
+openapi: 3.0.1
+info:
+  title: API V1
+  version: v1
+paths:
+  "/api/v1/outlets/{outlet_id}/close":
+    post:
+      summary: Close an outlet
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      parameters:
+      - name: outlet_id
+        in: path
+        required: true
+        description: Outlet ID to close
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: outlet closed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  outlet:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      name:
+                        type: string
+                      status:
+                        type: string
+                        example: Closed
+                      is_active:
+                        type: boolean
+                        example: false
+        '422':
+          description: has active delivery orders
+        '403':
+          description: forbidden — wrong area
+        '401':
+          description: unauthorized
+  "/api/v1/outlets/{id}/health":
+    get:
+      summary: Get outlet health score
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Outlet ID
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outlet_id:
+                    type: integer
+                  outlet_name:
+                    type: string
+                  total_score:
+                    type: integer
+                    description: 0-100
+                  grade:
+                    type: string
+                    enum:
+                    - A
+                    - B
+                    - C
+                    - D
+                    - E
+                  calculated_at:
+                    type: string
+                    nullable: true
+                  metrics:
+                    type: object
+                    properties:
+                      waste_ratio:
+                        type: number
+                        description: waste_qty / drop_qty (0.0 - 1.0)
+                      sell_through_rate:
+                        type: number
+                        description: sold_qty / drop_qty (0.0 - 1.0)
+                      drop_qty:
+                        type: number
+                      sold_qty:
+                        type: number
+                      waste_qty:
+                        type: number
+                      outstanding_debt:
+                        type: number
+                      total_billed_90d:
+                        type: number
+                  component_scores:
+                    type: object
+                    properties:
+                      waste:
+                        type: number
+                        description: 0-40
+                      sales:
+                        type: number
+                        description: 0-30
+                      debt:
+                        type: number
+                        description: 0-30
+        '401':
+          description: unauthorized
+  "/api/v1/assignments":
+    get:
+      summary: 'List assignments (grouped: expireds, todays, tomorrows, next_assignments)'
+      tags:
+      - Assignments
+      security:
+      - Bearer: []
+      description: |
+        Grouped assignment list.
+        - `expireds`: all expired assignments (excluding completed)
+        - `todays`: today's assignments (excluding expired and completed)
+        - `tomorrows`: tomorrow's assignments (excluding expired and completed)
+        - `next_assignments`: future assignments after tomorrow (paginated, excluding expired and completed)
+
+        **Note:** Completed assignments are excluded from all groups.
+
+        SalesMaintain sees retention / follow_up / debt_collection for their areas.
+        SalesDelivery sees delivery for their area.
+      parameters:
+      - name: type
+        in: query
+        enum:
+        - retention
+        - follow_up
+        - debt_collection
+        - delivery
+        required: false
+        description: "Filter by assignment type:\n * `retention` \n * `follow_up`
+          \n * `debt_collection` \n * `delivery` \n "
+        schema:
+          type: string
+      - name: outlet_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: area_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: page
+        in: query
+        required: false
+        description: Page number for next_assignments
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page for next_assignments (default: 15)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Excludes completed assignments
+        '401':
+          description: Unauthorized
+  "/api/v1/assignments/{id}":
+    get:
+      summary: Retrieve assignment details
+      tags:
+      - Assignments
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Assignment details
+        '401':
+          description: Unauthorized
+  "/api/v1/assignments/{id}/visit":
+    post:
+      summary: GPS-validated visit (record kunjungan)
+      tags:
+      - Assignments
+      security:
+      - Bearer: []
+      description: |
+        Record a visit for an assignment. Must be within 50 m of the outlet.
+        Allowed statuses: pending, in_progress, expired.
+        Visiting completes the assignment and enqueues the next cycle for recurring types.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Expired assignment is still visitable
+        '422':
+          description: GPS too far from outlet
+        '401':
+          description: Unauthorized
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lat:
+                  type: number
+                  format: float
+                  description: Visitor latitude
+                long:
+                  type: number
+                  format: float
+                  description: Visitor longitude
+                notes:
+                  type: string
+                  description: Visit notes
+  "/api/v1/assignments/{id}/cancel":
+    post:
+      summary: Cancel assignment (store physically closed)
+      tags:
+      - Assignments
+      security:
+      - Bearer: []
+      description: |
+        Cancel an assignment when visiting a physically closed store.
+        Requires photo evidence as a required parameter.
+        Marks assignment as cancelled with unfinish_reason = "store_physically_closed".
+        Allowed statuses: pending, in_progress, expired.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Assignment cancelled without notes (photo required only)
+        '422':
+          description: Assignment already completed
+        '401':
+          description: Unauthorized
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: file
+        required: true
+        description: Photo evidence of closed store
+  "/api/v1/login":
+    post:
+      summary: User login
+      tags:
+      - Authentication
+      parameters: []
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Login successful.
+                  token:
+                    type: string
+                    description: JWT access token (1 day)
+                  refresh_token:
+                    type: string
+                    description: Refresh token (30 days)
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      email:
+                        type: string
+                      name:
+                        type: string
+                      type:
+                        type: string
+                        example: SalesMaintain
+                required:
+                - message
+                - token
+                - refresh_token
+                - user
+        '401':
+          description: Unauthorized user type
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Your user role is not permitted to log in here.
+                required:
+                - error
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  example: testuser
+                password:
+                  type: string
+                  example: password123
+              required:
+              - username
+              - password
+  "/api/v1/logout":
+    delete:
+      summary: User logout
+      tags:
+      - Authentication
+      security:
+      - Bearer: []
+      parameters:
+      - name: Authorization
+        in: header
+        required: true
+        description: Bearer token
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Successfully logged out.
+                required:
+                - message
+        '401':
+          description: Unauthorized - missing token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  message:
+                    type: string
+  "/api/v1/check_token":
+    get:
+      summary: Verify token validity
+      tags:
+      - Authentication
+      security:
+      - Bearer: []
+      parameters:
+      - name: Authorization
+        in: header
+        required: true
+        description: Bearer token
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Token is valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Token is valid.
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      email:
+                        type: string
+                      name:
+                        type: string
+                      type:
+                        type: string
+                        example: SalesMaintain
+                required:
+                - message
+                - user
+        '401':
+          description: Missing token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  message:
+                    type: string
+  "/api/v1/refresh":
+    post:
+      summary: Refresh authentication token
+      tags:
+      - Authentication
+      parameters: []
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Token refreshed successfully.
+                  token:
+                    type: string
+                    description: New JWT access token (1 day)
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      email:
+                        type: string
+                      name:
+                        type: string
+                      type:
+                        type: string
+                        example: SalesMaintain
+                required:
+                - message
+                - token
+                - user
+        '400':
+          description: Missing refresh token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Refresh token is required.
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Invalid or expired refresh token. Please login again.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+                  description: Long-lived refresh token from login
+              required:
+              - refresh_token
+  "/api/v1/autocompletes/area":
+    get:
+      summary: Autocomplete areas
+      tags:
+      - Autocompletes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: name
+        in: query
+        required: false
+        description: Search area by name (partial match, case-insensitive)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Areas autocomplete returned successfully
+        '401':
+          description: Unauthorized - invalid token
+  "/api/v1/autocompletes/product":
+    get:
+      summary: Autocomplete Products
+      tags:
+      - Autocompletes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: name
+        in: query
+        required: false
+        description: Search product by name (partial match, case-insensitive)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Products autocomplete returned successfully
+        '401':
+          description: Unauthorized - invalid token
+  "/api/v1/autocompletes/stock_point":
+    get:
+      summary: Autocomplete Stock Points
+      tags:
+      - Autocompletes
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: name
+        in: query
+        required: false
+        description: Search stock point by name (partial match, case-insensitive)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Stock points autocomplete returned successfully
+        '401':
+          description: Unauthorized - invalid token
+  "/api/v1/cash_handovers":
+    get:
+      summary: List Cash Handover History
+      tags:
+      - Cash Handovers
+      security:
+      - Bearer: []
+      description: Retrieves handovers where current user is sender OR receiver.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: successful — returns both sent and received handovers
+    post:
+      summary: Create Cash Handover
+      tags:
+      - Cash Handovers
+      security:
+      - Bearer: []
+      parameters:
+      - name: Authorization
+        in: header
+        schema:
+          type: string
+      responses:
+        '201':
+          description: transfer created — no QR, no receiver
+        '422':
+          description: duplicate pending S2S for same sender-receiver pair
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                handover_type:
+                  type: string
+                  enum:
+                  - sales_to_sales
+                  - transfer
+                amount:
+                  type: number
+                qr_code:
+                  type: string
+                  description: Required for sales_to_sales only
+                note:
+                  type: string
+              required:
+              - handover_type
+              - amount
+  "/api/v1/cash_handovers/preview":
+    get:
+      summary: Preview scanned user debt info
+      tags:
+      - Cash Handovers
+      security:
+      - Bearer: []
+      description: After scanning QR, returns the scanned user's name and current
+        debt_balance.
+      parameters:
+      - name: qr_code
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: returns user info with debt_balance
+        '422':
+          description: cross-tenant user rejected
+  "/api/v1/cash_handovers/{id}":
+    get:
+      summary: Show Cash Handover
+      tags:
+      - Cash Handovers
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: successful — S2S with receiver
+  "/api/v1/cash_handovers/{id}/approve":
+    post:
+      summary: Approve a pending Cash Handover
+      tags:
+      - Cash Handovers
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: sales_to_sales approved — receiver scans sender QR
+        '422':
+          description: overdraft blocked — sender has insufficient debt_balance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qr_code:
+                  type: string
+                  description: Required for S2S — sender QR to verify
+  "/api/v1/delivery_orders":
+    get:
+      summary: Daftar delivery order milik pengguna saat ini
+      tags:
+      - Delivery Orders (User)
+      security:
+      - Bearer: []
+      responses:
+        '200':
+          description: Daftar delivery order berhasil diambil
+  "/api/v1/delivery_orders/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: Detail delivery order milik pengguna saat ini
+      tags:
+      - Delivery Orders (User)
+      security:
+      - Bearer: []
+      responses:
+        '200':
+          description: Delivery order ditemukan
+        '404':
+          description: Delivery order tidak ditemukan atau bukan milik pengguna
+  "/api/v1/locations/validate_scan":
+    post:
+      summary: Validate QR code scan with GPS coordinates
+      tags:
+      - Locations
+      security:
+      - Bearer: []
+      description: Validates a scanned QR code token against GPS coordinates. Returns
+        an unlock_token if validation succeeds, which is required for location-specific
+        operations.
+      parameters: []
+      responses:
+        '200':
+          description: Location validated (unlocked location)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Location validated successfully.
+                  unlock_token:
+                    type: string
+                    description: JWT token valid for 15 minutes, required for location-specific
+                      operations
+                    example: eyJhbGciOiJIUzI1NiJ9...
+                  location:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        example: 1
+                      type:
+                        type: string
+                        example: StockPoint
+                      name:
+                        type: string
+                        example: Warehouse A
+                required:
+                - message
+                - unlock_token
+                - location
+        '422':
+          description: Distance too far from location
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Distance too far from location. You are 150m away.
+        '404':
+          description: Invalid QR code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Invalid QR Code
+        '401':
+          description: Unauthorized - missing or invalid token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qr_code_token:
+                  type: string
+                  description: The token extracted from the scanned QR code
+                  example: abc123xyz456def789
+                latitude:
+                  type: number
+                  format: float
+                  description: Current GPS latitude of the user
+                  example: -6.2088
+                longitude:
+                  type: number
+                  format: float
+                  description: Current GPS longitude of the user
+                  example: 106.8456
+              required:
+              - qr_code_token
+              - latitude
+              - longitude
+  "/api/v1/locations/validate_distance":
+    post:
+      summary: Validate distance between user GPS and outlet
+      tags:
+      - Locations
+      security:
+      - Bearer: []
+      description: Validates GPS distance between user coordinates and an outlet.
+        Uses outlet_id to look up outlet coordinates.
+      parameters: []
+      responses:
+        '200':
+          description: Distance validated - within range
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distance_meters:
+                    type: number
+                    example: 0.0
+                  within_range:
+                    type: boolean
+                    example: true
+                  tolerance_meters:
+                    type: number
+                    example: 100
+                required:
+                - distance_meters
+                - within_range
+                - tolerance_meters
+        '404':
+          description: Outlet not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Outlet not found
+        '422':
+          description: Missing parameters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: lat, long, outlet_id are required
+        '401':
+          description: Unauthorized
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lat:
+                  type: number
+                  format: float
+                  description: User GPS latitude
+                  example: -6.2088
+                long:
+                  type: number
+                  format: float
+                  description: User GPS longitude
+                  example: 106.8456
+                outlet_id:
+                  type: integer
+                  description: Outlet ID to validate against
+                  example: 1
+              required:
+              - lat
+              - long
+              - outlet_id
+  "/api/v1/notifications":
+    get:
+      summary: List user notifications
+      tags:
+      - Notifications
+      security:
+      - Bearer: []
+      description: Retrieves a paginated list of notifications for the current user.
+        Supports filtering for unread notifications only.
+      parameters:
+      - name: unread_only
+        in: query
+        enum:
+        - 'true'
+        - 'false'
+        required: false
+        description: "Show only unread notifications:\n * `true` \n * `false` \n "
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Notifications retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        user_id:
+                          type: integer
+                        message:
+                          type: string
+                        read:
+                          type: boolean
+                        notifiable_type:
+                          type: string
+                        notifiable_id:
+                          type: integer
+                        created_at:
+                          type: string
+                        updated_at:
+                          type: string
+                  meta:
+                    type: object
+                    properties:
+                      current_page:
+                        type: integer
+                      total_page:
+                        type: integer
+                      total_data:
+                        type: integer
+                      per_page:
+                        type: integer
+        '401':
+          description: Unauthorized
+  "/api/v1/notifications/{id}":
+    get:
+      summary: Retrieve notification details
+      tags:
+      - Notifications
+      security:
+      - Bearer: []
+      description: Retrieves detailed information for a specific notification.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Notification ID
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Notification details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  user_id:
+                    type: integer
+                  message:
+                    type: string
+                  read:
+                    type: boolean
+                  notifiable_type:
+                    type: string
+                  notifiable_id:
+                    type: integer
+                  notifiable:
+                    type: object
+                    nullable: true
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+        '403':
+          description: Forbidden - Not authorized
+        '401':
+          description: Unauthorized
+  "/api/v1/notifications/{id}/mark_as_read":
+    patch:
+      summary: Mark notification as read
+      tags:
+      - Notifications
+      security:
+      - Bearer: []
+      description: Marks a specific notification as read.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Notification ID
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  user_id:
+                    type: integer
+                  message:
+                    type: string
+                  read:
+                    type: boolean
+                  notifiable_type:
+                    type: string
+                  notifiable_id:
+                    type: integer
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+        '403':
+          description: Forbidden - Not authorized
+        '401':
+          description: Unauthorized
+  "/api/v1/notifications/mark_all_as_read":
+    patch:
+      summary: Mark all notifications as read
+      tags:
+      - Notifications
+      security:
+      - Bearer: []
+      description: Marks all unread notifications for the current user as read.
+      responses:
+        '200':
+          description: All notifications marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+  "/api/v1/outlets/{outlet_id}/approve":
+    post:
+      summary: Approve an outlet
+      tags:
+      - Outlets - Approvals
+      security:
+      - Bearer: []
+      description: Sales Maintain approves an outlet. This locks the location and
+        changes status to Approved.
+      parameters:
+      - name: outlet_id
+        in: path
+        description: Outlet ID
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: outlet approved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  outlet:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      name:
+                        type: string
+                      status:
+                        type: string
+                      location_locked:
+                        type: boolean
+                      approved_by_id:
+                        type: integer
+                      troublesome:
+                        type: boolean
+                      credit_score:
+                        type: integer
+        '403':
+          description: forbidden - user not authorized
+        '404':
+          description: outlet not found
+  "/api/v1/outlets/{outlet_id}/reject":
+    post:
+      summary: Reject an outlet
+      tags:
+      - Outlets - Approvals
+      security:
+      - Bearer: []
+      description: Sales Maintain rejects an outlet with a reason.
+      parameters:
+      - name: outlet_id
+        in: path
+        description: Outlet ID
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: outlet rejected successfully
+        '422':
+          description: validation error - missing rejection reason
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rejection_reason:
+                  type: string
+                  description: Reason for rejection
+              required:
+              - rejection_reason
+  "/api/v1/outlets/{outlet_id}/mark_troublesome":
+    post:
+      summary: Mark outlet as troublesome
+      tags:
+      - Outlets - Management
+      security:
+      - Bearer: []
+      description: Sales Maintain marks an outlet as troublesome or normal. Reduces
+        credit score when marked troublesome.
+      parameters:
+      - name: outlet_id
+        in: path
+        description: Outlet ID
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: outlet marked successfully
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                troublesome:
+                  type: boolean
+                  description: True to mark troublesome, false for normal
+                reason:
+                  type: string
+                  description: Optional reason
+  "/api/v1/outlets/{outlet_id}/delivery_orders":
+    parameters:
+    - name: outlet_id
+      in: path
+      description: Outlet ID
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: List delivery orders for an outlet
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Retrieves all delivery orders for a specific outlet
+      responses:
+        '200':
+          description: Delivery orders retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        outlet_id:
+                          type: integer
+                        tenant_id:
+                          type: integer
+                        status:
+                          type: string
+                          enum:
+                          - draft
+                          - published
+                          - closed
+                        created_at:
+                          type: string
+                        updated_at:
+                          type: string
+    post:
+      summary: Create a new delivery order
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Creates a new delivery order in draft status
+      parameters: []
+      responses:
+        '201':
+          description: Delivery order created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  outlet_id:
+                    type: integer
+                  tenant_id:
+                    type: integer
+                  status:
+                    type: string
+                  created_at:
+                    type: string
+                  updated_at:
+                    type: string
+        '422':
+          description: Validation errors - already has active order
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    outlet_id:
+                      type: integer
+                    tenant_id:
+                      type: integer
+                  required:
+                  - outlet_id
+                  - tenant_id
+  "/api/v1/outlets/{outlet_id}/delivery_orders/active":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: Get current active delivery order
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      responses:
+        '200':
+          description: Active delivery order found
+        '404':
+          description: No active delivery order
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/drop_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add drop items (Stage 1 - Komersil)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add commercial drop items to delivery order. These are products
+        to be sold to the outlet.
+      parameters: []
+      responses:
+        '200':
+          description: Drop items updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                  outlet_stock:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        product_id:
+                          type: string
+                        product_name:
+                          type: string
+                        quantity:
+                          type: number
+                  drop_items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        item_id:
+                          type: integer
+                        quantity:
+                          type: string
+        '422':
+          description: Validation errors
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    drop_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+                        required:
+                        - item_id
+                        - quantity
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/bonus_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add bonus items (Stage 2 - Free)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add bonus items (free products) to delivery order
+      parameters: []
+      responses:
+        '200':
+          description: Bonus items updated successfully
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    bonus_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/promo_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add promo items (Stage 3 - Free)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add promo items (free promotional products) to delivery order
+      parameters: []
+      responses:
+        '200':
+          description: Promo items updated successfully
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    promo_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/sample_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add sample items (Stage 4 - Free)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add sample items (free samples) to delivery order
+      parameters: []
+      responses:
+        '200':
+          description: Sample items updated successfully
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    sample_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/free_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add all free items (Bonus, Promo, Sample)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add all free items (bonus, promo, sample) in one request
+      parameters: []
+      responses:
+        '200':
+          description: Free items updated successfully
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    bonus_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+                    promo_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          unit_price:
+                            type: number
+                          _destroy:
+                            type: boolean
+                            nullable: true
+                    sample_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/publish":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      summary: Publish delivery order (Stage 5)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: |
+        Publish the delivery order. This will:
+        1. Lock prices from ProductOutletPrice to drop_items
+        2. Transfer stock from Sales Carry to Outlet
+        3. Change status to 'published'
+      responses:
+        '200':
+          description: Order published successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                  drop_items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        item_id:
+                          type: integer
+                        quantity:
+                          type: string
+                        unit_price:
+                          type: number
+                          description: Locked from ProductOutletPrice
+        '422':
+          description: Cannot publish without drop items
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/spoiled_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add spoiled items (Stage 7a)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add spoiled/damaged items that will be returned to stock point
+      parameters: []
+      responses:
+        '200':
+          description: Spoiled items updated
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    spoiled_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/expired_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add expired items (Stage 7b)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      parameters: []
+      responses:
+        '200':
+          description: Expired items updated
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    expired_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/leaked_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add leaked items (Stage 7c)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      parameters: []
+      responses:
+        '200':
+          description: Leaked items updated
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    leaked_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/moved_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add moved items (Stage 8)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Items moved back to sales carry
+      parameters: []
+      responses:
+        '200':
+          description: Moved items updated
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    moved_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/wasted_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add all waste items (Spoiled, Expired, Leaked, Moved)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: Add all waste items in one request
+      parameters: []
+      responses:
+        '200':
+          description: Wasted items updated successfully
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    spoiled_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                          _destroy:
+                            type: boolean
+                            nullable: true
+                    expired_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                    leaked_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+                    moved_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          item_id:
+                            type: integer
+                          quantity:
+                            type: integer
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/leftover_items":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    put:
+      summary: Add leftover items (Stage 6 - After Selling)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: "Add leftover items (remaining stock at outlet). \n\n**Validation:**\nleftover
+        must be <= (initial_stock + drop + bonus + promo + sample)\n"
+      parameters: []
+      responses:
+        '200':
+          description: Leftover items updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                  leftover_items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        item_id:
+                          type: integer
+                        quantity:
+                          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_order:
+                  type: object
+                  properties:
+                    leftover_items_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            nullable: true
+                          item_id:
+                            type: integer
+                            description: Product ID
+                          quantity:
+                            type: integer
+                            description: Leftover quantity
+                          _destroy:
+                            type: boolean
+                            nullable: true
+                        required:
+                        - item_id
+                        - quantity
+  "/api/v1/outlets/{outlet_id}/delivery_orders/{id}/close":
+    parameters:
+    - name: outlet_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    post:
+      summary: Close delivery order and generate invoice (Stage 9 - LAST)
+      tags:
+      - Delivery Orders
+      security:
+      - Bearer: []
+      description: |
+        Close the delivery order. This will:
+        1. Calculate sold items: sold = initial_stock + drop - leftover
+        2. Generate free stock records (bonus/promo/sample with value 0)
+        3. Handle waste items (spoiled/expired/leaked → StockPoint)
+        4. Handle moved items (→ Sales Carry)
+        5. Auto-generate Invoice
+
+        **Formula:**
+        - sold = stok_awal + drop - leftover
+        - Free items (bonus/promo/sample) tracked separately with value 0
+      responses:
+        '200':
+          description: Order closed and invoice generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivery_order:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      status:
+                        type: string
+                      sold_items:
+                        type: array
+                        description: Calculated sold items and free items
+                        items:
+                          type: object
+                          properties:
+                            item_id:
+                              type: integer
+                            quantity:
+                              type: string
+                            unit_price:
+                              type: number
+                            total_price:
+                              type: number
+                  invoice:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      invoice_number:
+                        type: string
+                        description: 'Format: INV/YYYY/MM/XXXX'
+                      issue_date:
+                        type: string
+                      payment_due_date:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                        - unpaid
+                        - paid
+                      total_amount:
+                        type: string
+                      amount_paid:
+                        type: string
+                      amount_due:
+                        type: string
+                      line_items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            description:
+                              type: string
+                            item_id:
+                              type: integer
+                              nullable: true
+                            quantity:
+                              type: integer
+                            unit_price:
+                              type: string
+                            subtotal:
+                              type: string
+                            item_type:
+                              type: string
+        '422':
+          description: Cannot close if not published
+  "/api/v1/outlets/{outlet_id}/product_prices":
+    get:
+      summary: Lihat semua harga produk outlet
+      tags:
+      - Outlets - Product Prices
+      parameters:
+      - name: outlet_id
+        in: path
+        description: ID Outlet
+        required: true
+        schema:
+          type: integer
+      - name: Authorization
+        in: header
+        description: Bearer token
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Berhasil mengambil daftar harga produk
+        '401':
+          description: Tidak diizinkan (tidak login)
+        '404':
+          description: Outlet tidak ditemukan
+    patch:
+      summary: Perbarui harga produk outlet (bulk edit)
+      tags:
+      - Outlets - Product Prices
+      parameters:
+      - name: outlet_id
+        in: path
+        description: ID Outlet
+        required: true
+        schema:
+          type: integer
+      - name: Authorization
+        in: header
+        description: Bearer token
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Harga produk outlet berhasil diperbarui
+        '422':
+          description: Harga tidak valid (dibawah floor price)
+        '401':
+          description: Tidak diizinkan (tidak login)
+        '404':
+          description: Outlet tidak ditemukan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outlet:
+                  type: object
+                  properties:
+                    product_outlet_prices_attributes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                          price:
+                            type: integer
+                        required:
+                        - id
+                        - price
+                  required:
+                  - product_outlet_prices_attributes
+              required:
+              - outlet
+              example:
+                outlet:
+                  product_outlet_prices_attributes:
+                  - id: 1
+                    price: 15000
+                  - id: 2
+                    price: 12000
+  "/api/v1/outlets":
+    post:
+      summary: create outlet
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      description: Create a new outlet. Can be created by SalesMaintain, SalesGeneral,
+        or SalesAcquisition users. Supports nested outlet_order_plans_attributes for
+        order planning and image upload via multipart/form-data.
+      parameters: []
+      responses:
+        '201':
+          description: created - with image upload (multipart/form-data)
+        '422':
+          description: unprocessable entity - validation error
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Test Outlet
+                address:
+                  type: string
+                  example: 123 Main St
+                phone_number:
+                  type: string
+                  example: '1234567890'
+                owner_name:
+                  type: string
+                  example: John Doe
+                is_active:
+                  type: boolean
+                  example: true
+                area_id:
+                  type: integer
+                lat:
+                  type: string
+                  example: "-6.200000"
+                long:
+                  type: string
+                  example: '106.816666'
+                status:
+                  type: string
+                  example: Draft
+                  enum:
+                  - Draft
+                  - Approved
+                  - Active
+                  - Closed
+                order_day:
+                  type: integer
+                  example: 0
+                  description: Order day (0-6, where 0=Monday, 6=Sunday)
+                  enum:
+                  - 0
+                  - 1
+                  - 2
+                  - 3
+                  - 4
+                  - 5
+                  - 6
+                order_period:
+                  type: string
+                  example: Weekly
+                  enum:
+                  - Weekly
+                  - Bi Weekly
+                  - Monthly
+                image:
+                  type: string
+                  format: binary
+                  description: Image file (multipart/form-data only)
+                outlet_order_plans_attributes:
+                  type: array
+                  description: Optional array of order planning items
+                  items:
+                    type: object
+                    properties:
+                      product_id:
+                        type: integer
+                      planned_qty:
+                        type: integer
+                        example: 50
+              required:
+              - name
+              - address
+              - phone_number
+              - is_active
+              - area_id
+              - lat
+              - long
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Test Outlet
+                address:
+                  type: string
+                  example: 123 Main St
+                phone_number:
+                  type: string
+                  example: '1234567890'
+                owner_name:
+                  type: string
+                  example: John Doe
+                is_active:
+                  type: boolean
+                  example: true
+                area_id:
+                  type: integer
+                lat:
+                  type: string
+                  example: "-6.200000"
+                long:
+                  type: string
+                  example: '106.816666'
+                status:
+                  type: string
+                  example: Draft
+                  enum:
+                  - Draft
+                  - Approved
+                  - Active
+                  - Closed
+                order_day:
+                  type: integer
+                  example: 0
+                  description: Order day (0-6, where 0=Monday, 6=Sunday)
+                  enum:
+                  - 0
+                  - 1
+                  - 2
+                  - 3
+                  - 4
+                  - 5
+                  - 6
+                order_period:
+                  type: string
+                  example: Weekly
+                  enum:
+                  - Weekly
+                  - Bi Weekly
+                  - Monthly
+                image:
+                  type: string
+                  format: binary
+                  description: Image file (multipart/form-data only)
+                outlet_order_plans_attributes:
+                  type: array
+                  description: Optional array of order planning items
+                  items:
+                    type: object
+                    properties:
+                      product_id:
+                        type: integer
+                      planned_qty:
+                        type: integer
+                        example: 50
+              required:
+              - name
+              - address
+              - phone_number
+              - is_active
+              - area_id
+              - lat
+              - long
+    get:
+      summary: list outlets
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      description: List all outlets accessible by the current user. Supports pagination
+        and ransack filtering.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 10)'
+        schema:
+          type: integer
+      - name: q[name_cont]
+        in: query
+        required: false
+        description: Filter by outlet name (contains)
+        schema:
+          type: string
+      - name: q[address_cont]
+        in: query
+        required: false
+        description: Filter by outlet address (contains)
+        schema:
+          type: string
+      - name: q[phone_number_cont]
+        in: query
+        required: false
+        description: Filter by phone number (contains)
+        schema:
+          type: string
+      - name: q[status_eq]
+        in: query
+        enum:
+        - Draft
+        - Approved
+        - Active
+        - Closed
+        required: false
+        description: "Filter by outlet status (equals):\n * `Draft` \n * `Approved`
+          \n * `Active` \n * `Closed` \n "
+        schema:
+          type: string
+      - name: q[area_id_eq]
+        in: query
+        required: false
+        description: Filter by area ID (equals)
+        schema:
+          type: integer
+      - name: q[s]
+        in: query
+        required: false
+        description: 'Sort by field (e.g., name, created_at, use "-" for descending:
+          -created_at)'
+        schema:
+          type: string
+      responses:
+        '200':
+          description: successful - list of outlets
+        '401':
+          description: unauthorized - invalid or missing token
+  "/api/v1/outlets/pending":
+    post:
+      summary: create pending (rejected) outlet
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      description: Create a new outlet with status Rejected. Used for recording failed
+        acquisitions. Rejection reason is mandatory. This endpoint only supports form
+        data, not JSON.
+      parameters: []
+      responses:
+        '201':
+          description: created - pending (rejected) outlet with image upload (multipart/form-data)
+        '422':
+          description: unprocessable entity - missing rejection reason
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: string
+        required: true
+        description: Outlet name
+  "/api/v1/outlets/{id}":
+    patch:
+      summary: update outlet
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      description: Update an outlet. Supports JSON (for field updates and nested order
+        plans) and multipart/form-data (for image uploads). For image upload, use
+        multipart/form-data with outlet[image] field.
+      parameters:
+      - name: id
+        in: path
+        description: Outlet ID
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: updated - with nested order plans
+        '422':
+          description: unprocessable entity - validation error
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                address:
+                  type: string
+                phone_number:
+                  type: string
+                owner_name:
+                  type: string
+                is_active:
+                  type: boolean
+                status:
+                  type: string
+                order_day:
+                  type: integer
+                  description: Order day (0-6, where 0=Monday, 6=Sunday)
+                  enum:
+                  - 0
+                  - 1
+                  - 2
+                  - 3
+                  - 4
+                  - 5
+                  - 6
+                order_period:
+                  type: string
+                  enum:
+                  - Weekly
+                  - Bi Weekly
+                  - Monthly
+                image:
+                  type: string
+                  format: binary
+                  description: Image file (multipart/form-data only)
+                outlet_order_plans_attributes:
+                  type: array
+                  description: Nested attributes for order planning
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        description: ID of existing plan to update
+                      product_id:
+                        type: integer
+                      planned_qty:
+                        type: integer
+                      _destroy:
+                        type: boolean
+                        description: Set to true to delete this plan
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                address:
+                  type: string
+                phone_number:
+                  type: string
+                owner_name:
+                  type: string
+                is_active:
+                  type: boolean
+                status:
+                  type: string
+                order_day:
+                  type: integer
+                  description: Order day (0-6, where 0=Monday, 6=Sunday)
+                  enum:
+                  - 0
+                  - 1
+                  - 2
+                  - 3
+                  - 4
+                  - 5
+                  - 6
+                order_period:
+                  type: string
+                  enum:
+                  - Weekly
+                  - Bi Weekly
+                  - Monthly
+                image:
+                  type: string
+                  format: binary
+                  description: Image file (multipart/form-data only)
+                outlet_order_plans_attributes:
+                  type: array
+                  description: Nested attributes for order planning
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        description: ID of existing plan to update
+                      product_id:
+                        type: integer
+                      planned_qty:
+                        type: integer
+                      _destroy:
+                        type: boolean
+                        description: Set to true to delete this plan
+    get:
+      summary: show outlet - SalesDelivery
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        description: Outlet ID
+        required: true
+        schema:
+          type: string
+      - name: lat
+        in: query
+        required: false
+        description: User latitude for distance validation
+        schema:
+          type: string
+      - name: long
+        in: query
+        required: false
+        description: User longitude for distance validation
+        schema:
+          type: string
+      responses:
+        '200':
+          description: successful with valid distance
+        '422':
+          description: distance too far
+        '404':
+          description: not found
+    delete:
+      summary: destroy outlet - SalesAcquisition
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      parameters:
+      - name: id
+        in: path
+        description: Outlet ID
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: deleted
+        '404':
+          description: not found
+  "/api/v1/outlets/{id}/stock":
+    get:
+      summary: Get outlet stock - Product inventory at outlet
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      description: Retrieves paginated list of products with stock at the specified
+        outlet, grouped by product with total quantities
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Outlet ID
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        description: Page number for pagination
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Records per page (default: 20)'
+        schema:
+          type: integer
+      - name: product_id
+        in: query
+        required: false
+        description: Filter by product ID
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Empty list when no stock at outlet
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        product_id:
+                          type: string
+                        product_name:
+                          type: string
+                        quantity:
+                          type: integer
+        '401':
+          description: Unauthorized - Invalid or missing token
+        '404':
+          description: Not found - Outlet does not exist
+  "/api/v1/outlets/{id}/finance":
+    get:
+      summary: Get Outlet Finance Summary
+      tags:
+      - Outlets
+      security:
+      - Bearer: []
+      description: Retrieves financial summary for the outlet including remaining
+        debt and unpaid invoices.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: successful
+  "/api/v1/payments":
+    get:
+      summary: Riwayat pembayaran pengguna saat ini (Sales)
+      tags:
+      - Payments
+      security:
+      - Bearer: []
+      description: |
+        Mengembalikan daftar pembayaran yang dikumpulkan oleh Sales yang sedang login.
+        Hanya pembayaran dengan `collected_by` = pengguna saat ini yang ditampilkan.
+
+        **Pagination**: Gunakan `page` dan `per_page` untuk paginasi.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Nomor halaman (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Jumlah data per halaman (default: 10)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: daftar pembayaran berhasil diambil
+        '401':
+          description: tidak terautentikasi
+    post:
+      summary: Buat Pembayaran (Koleksi Sales)
+      tags:
+      - Payments
+      security:
+      - Bearer: []
+      description: |
+        Membuat pembayaran untuk sebuah gerai.
+
+        **Metode Pembayaran:**
+        - `cash`: Langsung dikonfirmasi, tidak perlu bukti transfer. Dikumpulkan oleh Sales (memerlukan handover nanti).
+        - `bank_transfer`: Status pending hingga Admin Tenant mengonfirmasi melalui dashboard. Bukti transfer WAJIB dilampirkan.
+
+        **Alur Status:**
+        - Pembayaran tunai langsung berstatus `confirmed` dan dialokasikan ke invoice.
+        - Transfer bank tetap `pending` hingga dikonfirmasi melalui dashboard Tenant.
+      parameters: []
+      responses:
+        '201':
+          description: pembayaran tunai berhasil dibuat (dikonfirmasi otomatis)
+        '422':
+          description: permintaan tidak valid (jumlah negatif)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outlet_id:
+                  type: integer
+                  description: ID gerai yang melakukan pembayaran
+                amount:
+                  type: number
+                  description: Jumlah pembayaran
+                payment_method:
+                  type: string
+                  enum:
+                  - cash
+                  - bank_transfer
+                  description: Metode pembayaran
+                note:
+                  type: string
+                  description: Catatan pembayaran (opsional)
+                proof_file:
+                  type: string
+                  format: binary
+                  description: Bukti pembayaran (multipart/form-data, WAJIB untuk
+                    bank_transfer)
+              required:
+              - outlet_id
+              - amount
+              - payment_method
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                outlet_id:
+                  type: integer
+                  description: ID gerai yang melakukan pembayaran
+                amount:
+                  type: number
+                  description: Jumlah pembayaran
+                payment_method:
+                  type: string
+                  enum:
+                  - cash
+                  - bank_transfer
+                  description: Metode pembayaran
+                note:
+                  type: string
+                  description: Catatan pembayaran (opsional)
+                proof_file:
+                  type: string
+                  format: binary
+                  description: Bukti pembayaran (multipart/form-data, WAJIB untuk
+                    bank_transfer)
+              required:
+              - outlet_id
+              - amount
+              - payment_method
+  "/api/v1/payments/{id}":
+    parameters:
+    - name: id
+      in: path
+      description: ID Pembayaran
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: Detail pembayaran pengguna saat ini
+      tags:
+      - Payments
+      security:
+      - Bearer: []
+      description: |
+        Mengembalikan detail satu pembayaran berdasarkan ID.
+        Hanya pembayaran yang dikumpulkan oleh pengguna yang sedang login yang dapat diakses.
+        Termasuk: informasi gerai, alokasi ke invoice, dan URL bukti transfer (jika ada).
+      responses:
+        '200':
+          description: detail pembayaran ditemukan
+        '404':
+          description: pembayaran tidak ditemukan atau bukan milik pengguna
+        '401':
+          description: tidak terautentikasi
+  "/api/v1/outlets/{outlet_id}/payments":
+    parameters:
+    - name: outlet_id
+      in: path
+      description: ID Gerai
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: Riwayat pembayaran untuk gerai tertentu
+      tags:
+      - Payments
+      security:
+      - Bearer: []
+      description: |
+        Mengembalikan daftar semua pembayaran yang terkait dengan gerai tertentu.
+        Gerai harus berada dalam tenant yang sama dengan pengguna yang sedang login.
+
+        **Pagination**: Gunakan `page` dan `per_page` untuk paginasi.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Nomor halaman (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Jumlah data per halaman (default: 10)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: daftar pembayaran gerai berhasil diambil
+        '404':
+          description: gerai tidak ditemukan atau bukan milik tenant pengguna
+        '401':
+          description: tidak terautentikasi
+  "/api/v1/outlets/{outlet_id}/payments/{id}":
+    parameters:
+    - name: outlet_id
+      in: path
+      description: ID Gerai
+      required: true
+      schema:
+        type: integer
+    - name: id
+      in: path
+      description: ID Pembayaran
+      required: true
+      schema:
+        type: integer
+    get:
+      summary: Detail pembayaran untuk gerai tertentu
+      tags:
+      - Payments
+      security:
+      - Bearer: []
+      description: |
+        Mengembalikan detail satu pembayaran berdasarkan ID untuk gerai yang ditentukan.
+        Termasuk: informasi gerai, data penagih, alokasi ke invoice, dan URL bukti transfer.
+      responses:
+        '200':
+          description: detail pembayaran gerai ditemukan
+        '404':
+          description: gerai tidak ditemukan
+  "/api/v1/profile":
+    get:
+      summary: show profile
+      tags:
+      - Profile
+      security:
+      - Bearer: []
+      description: Get current user profile information including name, email, phone,
+        address, and profile picture URL
+      responses:
+        '200':
+          description: successful - returns user profile
+        '401':
+          description: unauthorized - invalid token
+    patch:
+      summary: update profile
+      tags:
+      - Profile
+      security:
+      - Bearer: []
+      description: Update user profile. Supports JSON (for field updates) and multipart/form-data
+        (for image upload). Username cannot be changed.
+      parameters: []
+      responses:
+        '200':
+          description: successful - update with profile picture
+        '422':
+          description: unprocessable entity - validation error
+        '401':
+          description: unauthorized - invalid token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Updated Name
+                email:
+                  type: string
+                  example: newemail@test.com
+                phone_number:
+                  type: string
+                  example: '081234567899'
+                address:
+                  type: string
+                  example: 456 New Street
+                image:
+                  type: string
+                  format: binary
+                  description: Profile picture (multipart/form-data only)
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  example: Updated Name
+                email:
+                  type: string
+                  example: newemail@test.com
+                phone_number:
+                  type: string
+                  example: '081234567899'
+                address:
+                  type: string
+                  example: 456 New Street
+                image:
+                  type: string
+                  format: binary
+                  description: Profile picture (multipart/form-data only)
+    delete:
+      summary: delete account
+      tags:
+      - Profile
+      security:
+      - Bearer: []
+      description: Delete user account. Requires password confirmation for security.
+      parameters: []
+      responses:
+        '200':
+          description: successful - account deleted
+        '422':
+          description: unprocessable entity - incorrect password
+        '401':
+          description: unauthorized - invalid token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  example: password123
+              required:
+              - password
+  "/api/v1/profile/update_password":
+    patch:
+      summary: update password
+      tags:
+      - Profile
+      security:
+      - Bearer: []
+      description: Update user password. Requires current password confirmation. After
+        successful update, refresh token is revoked and user must login again.
+      parameters: []
+      responses:
+        '200':
+          description: successful - password updated
+        '422':
+          description: unprocessable entity - password too short
+        '401':
+          description: unauthorized - invalid token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_password:
+                  type: string
+                  example: password123
+                new_password:
+                  type: string
+                  example: newpassword123
+                new_password_confirmation:
+                  type: string
+                  example: newpassword123
+              required:
+              - current_password
+              - new_password
+              - new_password_confirmation
+  "/api/v1/sales/finance":
+    get:
+      summary: Get Sales Finance Summary - Debt Balance
+      tags:
+      - Sales Finance
+      security:
+      - Bearer: []
+      description: Retrieves the current debt_balance of the sales user (cash they
+        owe to the company).
+      responses:
+        '200':
+          description: successful
+        '401':
+          description: unauthorized
+  "/api/v1/widgets/deliveries/sales":
+    get:
+      summary: Sales widget — sold items + waste total
+      tags:
+      - Widgets - Sales Delivery
+      security:
+      - Bearer: []
+      description: |
+        Returns sold item quantities and waste (spoiled + expired + leaked) totals
+        for the current month and today, scoped to the authenticated SalesDelivery
+        user's area outlets.
+
+        - `sold` — SoldItem quantity where unit_price > 0 (excludes free items)
+        - `waste` — total quantity of SpoiledItem + ExpiredItem + LeakedItem from closed orders
+      responses:
+        '200':
+          description: Sales widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      sold:
+                        type: integer
+                        example: 120
+                      waste:
+                        type: integer
+                        example: 5
+                    required:
+                    - sold
+                    - waste
+                  today:
+                    type: object
+                    properties:
+                      sold:
+                        type: integer
+                        example: 8
+                      waste:
+                        type: integer
+                        example: 0
+                    required:
+                    - sold
+                    - waste
+                required:
+                - monthly
+                - today
+        '403':
+          description: Forbidden — not a SalesDelivery user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+                  message:
+                    type: string
+  "/api/v1/widgets/deliveries/revenue":
+    get:
+      summary: Revenue widget — omset bulan ini & hari ini
+      tags:
+      - Widgets - Sales Delivery
+      security:
+      - Bearer: []
+      description: |
+        Returns total revenue (sum of sold_items.total_price where unit_price > 0)
+        for the current month and today, scoped to the authenticated SalesDelivery
+        user's area outlets.
+      responses:
+        '200':
+          description: Revenue widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        format: float
+                        example: 3500000.0
+                    required:
+                    - amount
+                  today:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        format: float
+                        example: 240000.0
+                    required:
+                    - amount
+                required:
+                - monthly
+                - today
+  "/api/v1/widgets/deliveries/visits":
+    get:
+      summary: Visits widget — kunjungan (assignment delivery) bulan ini & hari ini
+      tags:
+      - Widgets - Sales Delivery
+      security:
+      - Bearer: []
+      description: |
+        Returns visited (status = completed) and total available assignment counts
+        for `delivery` type assignments in the user's area, split by current
+        month and today.
+
+        - `visited` — assignments with status `completed`
+        - `available` — total delivery assignments for the period (all statuses)
+      responses:
+        '200':
+          description: Visits widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      visited:
+                        type: integer
+                        example: 18
+                      available:
+                        type: integer
+                        example: 5
+                    required:
+                    - visited
+                    - available
+                  today:
+                    type: object
+                    properties:
+                      visited:
+                        type: integer
+                        example: 3
+                      available:
+                        type: integer
+                        example: 2
+                    required:
+                    - visited
+                    - available
+                required:
+                - monthly
+                - today
+  "/api/v1/widgets/deliveries/finance":
+    get:
+      summary: Finance widget — total receivable, undeposited cash, indebted outlets
+      tags:
+      - Widgets - Sales Delivery
+      security:
+      - Bearer: []
+      description: |
+        Returns finance summary for the SalesDelivery user's area.
+
+        - `total_receivable` — sum of outstanding invoice balances across all area outlets (integer, IDR)
+        - `outlets_with_receivable` — count of outlets that have at least one outstanding invoice
+        - `undeposited_cash` — the logged-in user's own debt_balance (cash collected but not yet handed over)
+        - `outlets.data` — paginated list of outlets with outstanding receivable
+
+        Outstanding = invoices with status not in `paid` or `cancelled` (includes pending, unpaid, partial).
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: 'Page number (default: 1)'
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: 'Items per page (default: 5)'
+      responses:
+        '200':
+          description: Finance widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_receivable:
+                    type: integer
+                    example: 15000000
+                    description: Total outstanding receivable across all area outlets
+                      (IDR)
+                  outlets_with_receivable:
+                    type: integer
+                    example: 8
+                    description: Number of outlets with at least one outstanding invoice
+                  undeposited_cash:
+                    type: integer
+                    example: 2500000
+                    description: Logged-in user's debt_balance — cash collected but
+                      not yet handed over
+                  outlets:
+                    type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                              example: 1
+                            name:
+                              type: string
+                              example: Warung A
+                            receivable:
+                              type: integer
+                              example: 500000
+                              description: Outstanding balance for this outlet (IDR)
+                          required:
+                          - id
+                          - name
+                          - receivable
+                      meta:
+                        type: object
+                        properties:
+                          current_page:
+                            type: integer
+                            example: 1
+                          total_page:
+                            type: integer
+                            example: 2
+                          total_data:
+                            type: integer
+                            example: 8
+                          per_page:
+                            type: integer
+                            example: 5
+                        required:
+                        - current_page
+                        - total_page
+                        - total_data
+                        - per_page
+                    required:
+                    - data
+                    - meta
+                required:
+                - total_receivable
+                - outlets_with_receivable
+                - undeposited_cash
+                - outlets
+        '403':
+          description: Forbidden — not a SalesDelivery user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+                  message:
+                    type: string
+  "/api/v1/widgets/deliveries/target":
+    get:
+      summary: Target widget — realisasi target penjualan bulanan & harian
+      tags:
+      - Widgets - Sales Delivery
+      security:
+      - Bearer: []
+      description: |
+        Returns monthly and daily sales target realization for the user's area.
+
+        - `monthly.target` — area.sales_target (unit items per month)
+        - `monthly.realization` — actual sold items this month
+        - `monthly.percentage` — (realization / target) * 100, 0.0 if target is 0
+        - `daily.target` — sales_target / working_days_in_month (Mon–Fri count)
+        - `daily.realization` — actual sold items today
+        - `daily.percentage` — (today_sold / daily_target) * 100, 0.0 if daily_target is 0
+      responses:
+        '200':
+          description: Target widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      target:
+                        type: integer
+                        example: 200
+                      realization:
+                        type: integer
+                        example: 120
+                      percentage:
+                        type: number
+                        format: float
+                        example: 60.0
+                    required:
+                    - target
+                    - realization
+                    - percentage
+                  daily:
+                    type: object
+                    properties:
+                      target:
+                        type: number
+                        format: float
+                        example: 9.09
+                      realization:
+                        type: integer
+                        example: 8
+                      percentage:
+                        type: number
+                        format: float
+                        example: 88.0
+                    required:
+                    - target
+                    - realization
+                    - percentage
+                required:
+                - monthly
+                - daily
+  "/api/v1/widgets/generals/sales":
+    get:
+      summary: Sales widget — sold items + waste total
+      tags:
+      - Widgets - Sales General
+      security:
+      - Bearer: []
+      description: |
+        Returns sold item quantities and waste (spoiled + expired + leaked) totals
+        for the current month and today, scoped to delivery orders closed by the
+        authenticated SalesGeneral user.
+
+        - `sold` — SoldItem quantity where unit_price > 0 (excludes free items)
+        - `waste` — total quantity of SpoiledItem + ExpiredItem + LeakedItem from closed orders
+      responses:
+        '200':
+          description: Sales widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      sold:
+                        type: integer
+                        example: 120
+                      waste:
+                        type: integer
+                        example: 5
+                    required:
+                    - sold
+                    - waste
+                  today:
+                    type: object
+                    properties:
+                      sold:
+                        type: integer
+                        example: 8
+                      waste:
+                        type: integer
+                        example: 0
+                    required:
+                    - sold
+                    - waste
+                required:
+                - monthly
+                - today
+        '403':
+          description: Forbidden — not a SalesGeneral user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+                  message:
+                    type: string
+  "/api/v1/widgets/generals/revenue":
+    get:
+      summary: Revenue widget — omset bulan ini & hari ini
+      tags:
+      - Widgets - Sales General
+      security:
+      - Bearer: []
+      description: |
+        Returns total revenue (sum of sold_items.total_price where unit_price > 0)
+        for the current month and today, scoped to delivery orders closed by the
+        authenticated SalesGeneral user.
+      responses:
+        '200':
+          description: Revenue widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        format: float
+                        example: 3500000.0
+                    required:
+                    - amount
+                  today:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        format: float
+                        example: 240000.0
+                    required:
+                    - amount
+                required:
+                - monthly
+                - today
+  "/api/v1/widgets/generals/visits":
+    get:
+      summary: Visits widget — kunjungan (assignment delivery) bulan ini & hari ini
+      tags:
+      - Widgets - Sales General
+      security:
+      - Bearer: []
+      description: |
+        Returns visited (status = completed) and total available assignment counts
+        for `delivery` type assignments in the user's tenant, split by current
+        month and today.
+
+        - `visited` — assignments with status `completed`
+        - `available` — total delivery assignments for the period (all statuses)
+      responses:
+        '200':
+          description: Visits widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      visited:
+                        type: integer
+                        example: 18
+                      available:
+                        type: integer
+                        example: 5
+                    required:
+                    - visited
+                    - available
+                  today:
+                    type: object
+                    properties:
+                      visited:
+                        type: integer
+                        example: 3
+                      available:
+                        type: integer
+                        example: 2
+                    required:
+                    - visited
+                    - available
+                required:
+                - monthly
+                - today
+  "/api/v1/widgets/generals/finance":
+    get:
+      summary: Finance widget — total receivable, undeposited cash, indebted outlets
+      tags:
+      - Widgets - Sales General
+      security:
+      - Bearer: []
+      description: |
+        Returns finance summary for delivery orders closed by the SalesGeneral user.
+
+        - `total_receivable` — sum of outstanding invoice balances (integer, IDR)
+        - `outlets_with_receivable` — count of outlets with outstanding invoice
+        - `undeposited_cash` — the logged-in user's own debt_balance
+        - `outlets.data` — paginated list of outlets with outstanding receivable
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: 'Page number (default: 1)'
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: 'Items per page (default: 5)'
+      responses:
+        '200':
+          description: Finance widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_receivable:
+                    type: integer
+                    example: 15000000
+                    description: Total outstanding receivable across closed orders
+                      (IDR)
+                  outlets_with_receivable:
+                    type: integer
+                    example: 8
+                    description: Number of outlets with at least one outstanding invoice
+                  undeposited_cash:
+                    type: integer
+                    example: 2500000
+                    description: Logged-in user's debt_balance — cash collected but
+                      not yet handed over
+                  outlets:
+                    type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                              example: 1
+                            name:
+                              type: string
+                              example: Warung A
+                            receivable:
+                              type: integer
+                              example: 500000
+                              description: Outstanding balance for this outlet (IDR)
+                          required:
+                          - id
+                          - name
+                          - receivable
+                      meta:
+                        type: object
+                        properties:
+                          current_page:
+                            type: integer
+                            example: 1
+                          total_page:
+                            type: integer
+                            example: 2
+                          total_data:
+                            type: integer
+                            example: 8
+                          per_page:
+                            type: integer
+                            example: 5
+                        required:
+                        - current_page
+                        - total_page
+                        - total_data
+                        - per_page
+                    required:
+                    - data
+                    - meta
+                required:
+                - total_receivable
+                - outlets_with_receivable
+                - undeposited_cash
+                - outlets
+        '403':
+          description: Forbidden — not a SalesGeneral user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+                  message:
+                    type: string
+  "/api/v1/widgets/generals/target":
+    get:
+      summary: Target widget — realisasi target penjualan bulanan & harian
+      tags:
+      - Widgets - Sales General
+      security:
+      - Bearer: []
+      description: |
+        Returns monthly and daily sales target realization for the user's tenant.
+
+        - `monthly.target` — sum of area.sales_target
+        - `monthly.realization` — actual sold items this month
+        - `monthly.percentage` — (realization / target) * 100, 0.0 if target is 0
+        - `daily.target` — sales_target / working_days_in_month (Mon–Fri count)
+        - `daily.realization` — actual sold items today
+        - `daily.percentage` — (today_sold / daily_target) * 100, 0.0 if daily_target is 0
+      responses:
+        '200':
+          description: Target widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      target:
+                        type: integer
+                        example: 200
+                      realization:
+                        type: integer
+                        example: 120
+                      percentage:
+                        type: number
+                        format: float
+                        example: 60.0
+                    required:
+                    - target
+                    - realization
+                    - percentage
+                  daily:
+                    type: object
+                    properties:
+                      target:
+                        type: number
+                        format: float
+                        example: 9.09
+                      realization:
+                        type: integer
+                        example: 8
+                      percentage:
+                        type: number
+                        format: float
+                        example: 88.0
+                    required:
+                    - target
+                    - realization
+                    - percentage
+                required:
+                - monthly
+                - daily
+  "/api/v1/widgets/generals/outlet_count":
+    get:
+      summary: Outlet count widget — outlet diakuisisi Sales General
+      tags:
+      - Widgets - Sales General
+      security:
+      - Bearer: []
+      description: |
+        Returns number of outlets acquired by the SalesGeneral user, excluding
+        outlets with status Closed.
+      responses:
+        '200':
+          description: Outlet count widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    example: 12
+                required:
+                - total
+  "/api/v1/widgets/maintains/sales":
+    get:
+      summary: Sales widget — sold items + waste total
+      tags:
+      - Widgets - Sales Maintain
+      security:
+      - Bearer: []
+      description: |
+        Returns sold item quantities and waste (spoiled + expired + leaked) totals
+        for the current month and today, scoped to the authenticated SalesMaintain
+        user's area outlets.
+
+        - `sold` — SoldItem quantity where unit_price > 0 (excludes free items)
+        - `waste` — total quantity of SpoiledItem + ExpiredItem + LeakedItem from closed orders
+      responses:
+        '200':
+          description: Sales widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      sold:
+                        type: integer
+                        example: 120
+                      waste:
+                        type: integer
+                        example: 5
+                    required:
+                    - sold
+                    - waste
+                  today:
+                    type: object
+                    properties:
+                      sold:
+                        type: integer
+                        example: 8
+                      waste:
+                        type: integer
+                        example: 0
+                    required:
+                    - sold
+                    - waste
+                required:
+                - monthly
+                - today
+        '403':
+          description: Forbidden — not a SalesMaintain user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+                  message:
+                    type: string
+  "/api/v1/widgets/maintains/revenue":
+    get:
+      summary: Revenue widget — omset bulan ini & hari ini
+      tags:
+      - Widgets - Sales Maintain
+      security:
+      - Bearer: []
+      description: |
+        Returns total revenue (sum of sold_items.total_price where unit_price > 0)
+        for the current month and today, scoped to the authenticated SalesMaintain
+        user's area outlets.
+      responses:
+        '200':
+          description: Revenue widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        format: float
+                        example: 3500000.0
+                    required:
+                    - amount
+                  today:
+                    type: object
+                    properties:
+                      amount:
+                        type: number
+                        format: float
+                        example: 240000.0
+                    required:
+                    - amount
+                required:
+                - monthly
+                - today
+  "/api/v1/widgets/maintains/visits":
+    get:
+      summary: Visits widget — kunjungan (assignment SM) bulan ini & hari ini
+      tags:
+      - Widgets - Sales Maintain
+      security:
+      - Bearer: []
+      description: |
+        Returns visited (status = completed) and total available assignment counts
+        for `retention`, `follow_up`, and `debt_collection` types in the user's areas,
+        split by current month and today.
+
+        - `visited` — assignments with status `completed`
+        - `available` — total assignments for the period (all statuses)
+      responses:
+        '200':
+          description: Visits widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      visited:
+                        type: integer
+                        example: 18
+                      available:
+                        type: integer
+                        example: 5
+                    required:
+                    - visited
+                    - available
+                  today:
+                    type: object
+                    properties:
+                      visited:
+                        type: integer
+                        example: 3
+                      available:
+                        type: integer
+                        example: 2
+                    required:
+                    - visited
+                    - available
+                required:
+                - monthly
+                - today
+  "/api/v1/widgets/maintains/finance":
+    get:
+      summary: Finance widget — total receivable, undeposited cash, indebted outlets
+      tags:
+      - Widgets - Sales Maintain
+      security:
+      - Bearer: []
+      description: |
+        Returns finance summary for the SalesMaintain user's areas.
+
+        - `total_receivable` — sum of outstanding invoice balances across all area outlets (integer, IDR)
+        - `outlets_with_receivable` — count of outlets that have at least one outstanding invoice
+        - `undeposited_cash` — the logged-in user's own debt_balance (cash collected but not yet handed over)
+        - `outlets.data` — paginated list of outlets with outstanding receivable
+
+        Outstanding = invoices with status not in `paid` or `cancelled` (includes pending, unpaid, partial).
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: 'Page number (default: 1)'
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+        description: 'Items per page (default: 5)'
+      responses:
+        '200':
+          description: Finance widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_receivable:
+                    type: integer
+                    example: 15000000
+                    description: Total outstanding receivable across all area outlets
+                      (IDR)
+                  outlets_with_receivable:
+                    type: integer
+                    example: 8
+                    description: Number of outlets with at least one outstanding invoice
+                  undeposited_cash:
+                    type: integer
+                    example: 2500000
+                    description: Logged-in user's debt_balance — cash collected but
+                      not yet handed over
+                  outlets:
+                    type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                              example: 1
+                            name:
+                              type: string
+                              example: Warung A
+                            receivable:
+                              type: integer
+                              example: 500000
+                              description: Outstanding balance for this outlet (IDR)
+                          required:
+                          - id
+                          - name
+                          - receivable
+                      meta:
+                        type: object
+                        properties:
+                          current_page:
+                            type: integer
+                            example: 1
+                          total_page:
+                            type: integer
+                            example: 2
+                          total_data:
+                            type: integer
+                            example: 8
+                          per_page:
+                            type: integer
+                            example: 5
+                        required:
+                        - current_page
+                        - total_page
+                        - total_data
+                        - per_page
+                    required:
+                    - data
+                    - meta
+                required:
+                - total_receivable
+                - outlets_with_receivable
+                - undeposited_cash
+                - outlets
+        '403':
+          description: Forbidden — not a SalesMaintain user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: Forbidden
+                  message:
+                    type: string
+  "/api/v1/widgets/maintains/target":
+    get:
+      summary: Target widget — realisasi target penjualan bulanan & harian
+      tags:
+      - Widgets - Sales Maintain
+      security:
+      - Bearer: []
+      description: |
+        Returns monthly and daily sales target realization for the user's areas.
+
+        - `monthly.target` — sum of area.sales_target
+        - `monthly.realization` — actual sold items this month
+        - `monthly.percentage` — (realization / target) * 100, 0.0 if target is 0
+        - `daily.target` — sales_target / working_days_in_month (Mon–Fri count)
+        - `daily.realization` — actual sold items today
+        - `daily.percentage` — (today_sold / daily_target) * 100, 0.0 if daily_target is 0
+      responses:
+        '200':
+          description: Target widget data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  monthly:
+                    type: object
+                    properties:
+                      target:
+                        type: integer
+                        example: 200
+                      realization:
+                        type: integer
+                        example: 120
+                      percentage:
+                        type: number
+                        format: float
+                        example: 60.0
+                    required:
+                    - target
+                    - realization
+                    - percentage
+                  daily:
+                    type: object
+                    properties:
+                      target:
+                        type: number
+                        format: float
+                        example: 9.09
+                      realization:
+                        type: integer
+                        example: 8
+                      percentage:
+                        type: number
+                        format: float
+                        example: 88.0
+                    required:
+                    - target
+                    - realization
+                    - percentage
+                required:
+                - monthly
+                - daily
+servers:
+- url: http://localhost:3000
+  description: Local development server
+- url: https://{defaultHost}
+  variables:
+    defaultHost:
+      default: www.example.com
+      description: Production server
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Bearer token for authentication

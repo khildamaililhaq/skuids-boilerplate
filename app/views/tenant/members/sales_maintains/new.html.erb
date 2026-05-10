@@ -1,0 +1,7 @@
+<turbo-frame id="main_content">
+  <%= page_title "Tambah Sales Maintain" %>
+  <div class="container-fluid py-4">
+    <%= render TabsComponent.new(tab: @tab, resource: @tenant) %>
+    <%= render Crud::FormComponent.new(**form_component_args(@sales_maintain)) %>
+  </div>
+</turbo-frame>

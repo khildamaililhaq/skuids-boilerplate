@@ -1,0 +1,20 @@
+#!/bin/bash
+set -e
+
+echo "Starting application bootstrap..."
+echo "RAILS_ENV=${RAILS_ENV}"
+
+echo "Preparing database..."
+./bin/rails db:prepare
+
+echo "Ensuring Solid Cache tables..."
+./bin/rails runner "ActiveRecord::Base.establish_connection(:cache); unless ActiveRecord::Base.connection.table_exists?('solid_cache_entries'); load Rails.root.join('db/cache_schema.rb'); end"
+
+echo "Ensuring Solid Cable tables..."
+./bin/rails runner "ActiveRecord::Base.establish_connection(:cable); unless ActiveRecord::Base.connection.table_exists?('solid_cable_messages'); load Rails.root.join('db/cable_schema.rb'); end"
+
+echo "Starting Sidekiq..."
+bundle exec sidekiq &
+
+echo "Starting Rails Server on port ${PORT:-3000}..."
+./bin/rails server -b 0.0.0.0 -p "${PORT:-3000}"

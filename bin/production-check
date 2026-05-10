@@ -1,0 +1,46 @@
+#!/usr/bin/env ruby
+
+require_relative "../config/environment"
+
+puts "=" * 60
+puts "Production Environment Check"
+puts "=" * 60
+puts ""
+
+puts "✓ Rails environment: #{Rails.env}"
+puts "✓ Database connected: #{ActiveRecord::Base.connection.active? ? 'YES' : 'NO'}"
+puts "✓ Database name: #{ActiveRecord::Base.connection.current_database}"
+
+puts ""
+puts "Checking Zeitwerk autoloading..."
+begin
+  Rails.autoloaders.main.eager_load
+  puts "✓ All constants loaded successfully"
+rescue => e
+  puts "✗ Autoloading error: #{e.message}"
+  puts e.backtrace.first(5)
+end
+
+puts ""
+puts "Checking policies..."
+Dir.glob("app/policies/**/*.rb").each do |file|
+  content = File.read(file)
+  if content.strip.empty? || content.lines.count < 5
+    puts "⚠ Suspicious file: #{file} (#{content.lines.count} lines)"
+  end
+end
+
+puts ""
+puts "Checking empty directories..."
+empty_dirs = `find app -type d -empty`.strip.split("\n")
+if empty_dirs.any?
+  puts "⚠ Empty directories found:"
+  empty_dirs.each { |d| puts "  - #{d}" }
+else
+  puts "✓ No empty directories"
+end
+
+puts ""
+puts "=" * 60
+puts "Check complete!"
+puts "=" * 60

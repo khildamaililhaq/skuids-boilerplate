@@ -1,0 +1,7 @@
+<turbo-frame id="main_content">
+  <%= page_title "Tambah Wilayah" %>
+  <div class="container-fluid py-4">
+    <%= render TabsComponent.new(tab: @tab, resource: @tenant) %>
+    <%= render Crud::FormComponent.new(**form_component_args(@area)) %>
+  </div>
+</turbo-frame>

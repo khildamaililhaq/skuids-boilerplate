@@ -1,0 +1,59 @@
+<tr class="nested-item-row nested-item-template" data-index="NEW_RECORD" data-association="<%= association_name %>" style="display: none;">
+  <!-- Hidden fields for item_type and similar — use data-template-name instead of name so they never submit -->
+  <% config[:columns]&.each do |col_name, col_config| %>
+    <% if col_config[:type] == :hidden %>
+      <input type="hidden" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" value="<%= col_config[:default] %>" />
+    <% end %>
+  <% end %>
+  
+  <% config[:columns]&.each do |col_name, col_config| %>
+    <% next if col_config[:type] == :hidden %>
+    <td>
+      <% case col_config[:type] %>
+      <% when :number %>
+        <input type="number" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" 
+               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>" 
+               step="<%= col_config[:step] || 'any' %>" data-action="change->nested-items#calculateTotal" />
+      <% when :select %>
+        <select data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" class="form-select form-select-sm">
+          <option value="">Select</option>
+          <% (col_config[:options] || []).each do |opt| %>
+            <option value="<%= opt.is_a?(Array) ? opt[1] : opt %>"><%= opt.is_a?(Array) ? opt[0] : opt %></option>
+          <% end %>
+        </select>
+      <% when :searchable_select %>
+        <div class="nested-searchable-select-wrapper" 
+             data-controller="nested-searchable-select" 
+             data-nested-searchable-select-url-value="<%= resolve_route(col_config) %>"
+             data-nested-searchable-select-field-name-value="<%= col_name %>"
+             data-nested-searchable-select-input-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]">
+          <input type="hidden" 
+                 data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" 
+                 class="nested-select-value" />
+          <input type="text" 
+                 class="form-control form-control-sm nested-select-input" 
+                 placeholder="<%= col_config[:placeholder] %>"
+                 autocomplete="off"
+                 data-action="input->nested-searchable-select#search" />
+          <ul class="list-group nested-select-results" style="display: none; max-height: 200px; overflow-y: auto; position: absolute; width: 100%; z-index: 1000;"></ul>
+        </div>
+      <% when :currency %>
+        <input type="number" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" 
+               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>" 
+               step="0.01" min="0" />
+      <% when :text %>
+        <input type="text" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" 
+               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>" />
+      <% else %>
+        <input type="text" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][<%= col_name %>]" 
+               class="form-control form-control-sm" placeholder="<%= col_config[:placeholder] %>" />
+      <% end %>
+    </td>
+  <% end %>
+  <td class="text-center">
+    <input type="hidden" data-template-name="<%= form.object_name %>[<%= association_name %>_attributes][NEW_RECORD][_destroy]" value="0" />
+    <button type="button" class="btn btn-sm btn-danger" data-action="click->nested-items#removeRow">
+      <i class="fas fa-trash"></i>
+    </button>
+  </td>
+</tr>

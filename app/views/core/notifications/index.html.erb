@@ -1,0 +1,119 @@
+<turbo-frame id="main_content">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <%= page_title "Notifications" %>
+    <% unread_count = @notifications.count { |n| !n.read? } %>
+    <% if unread_count > 0 %>
+      <%= button_to "Mark All as Read", mark_all_as_read_core_notifications_path, 
+          method: :patch, 
+          class: "btn btn-sm btn-outline-primary",
+          data: { turbo_frame: 'main_content', turbo_action: 'advance' } %>
+    <% end %>
+  </div>
+
+  <%# Global Search and Filter %>
+  <% config = notification_config %>
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row">
+        <%# FILTER SECTION %>
+        <% if config.filterable_columns.any? %>
+          <div class="col-md-6">
+            <%= render Crud::FilterComponent.new(
+              q: @q,
+              filterable_columns: config.filterable_columns,
+              filter_options: config.filter_options,
+              column_labels: config.column_labels,
+              base_path: core_notifications_path,
+              preserved_params: {}
+            ) %>
+          </div>
+        <% end %>
+      </div>
+
+      <%# Active filters indicator %>
+      <% active_filters = current_filter_params(@q, config.filterable_columns).select { |k, v| v.present? } %>
+      <% if active_filters.any? %>
+        <div class="mt-3">
+          <% active_filters.each do |col, val| %>
+            <span class="active-filter-pill">
+              <span class="filter-label"><%= config.column_labels[col] || col.to_s.titleize %>:</span>
+              <span class="filter-value"><%= format_filter_value(val) %></span>
+            </span>
+          <% end %>
+          <%= link_to core_notifications_path, class: 'btn btn-sm btn-outline-danger', data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+            <i class="fas fa-times me-1"></i> Clear filters
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <%# NOTIFICATIONS TABLE/LIST %>
+  <% if @notifications.any? %>
+    <div class="card shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 50%;">Message</th>
+              <th style="width: 15%;">Status</th>
+              <th style="width: 15%;">Date</th>
+              <th style="width: 20%;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @notifications.each do |notification| %>
+              <tr class="<%= 'table-light' if notification.read? %>">
+                <td>
+                  <strong><%= link_to notification.message, core_notification_path(notification), data: { turbo_frame: 'main_content', turbo_action: 'advance' } %></strong>
+                </td>
+                <td>
+                  <% if notification.read? %>
+                    <span class="badge bg-success">
+                      <i class="fas fa-check-circle me-1"></i> Read
+                    </span>
+                  <% else %>
+                    <span class="badge bg-warning">
+                      <i class="fas fa-envelope me-1"></i> Unread
+                    </span>
+                  <% end %>
+                </td>
+                <td>
+                  <small class="text-muted">
+                    <%= l notification.created_at, format: :short %>
+                  </small>
+                </td>
+                <td>
+                  <div class="btn-group btn-group-sm" role="group">
+                    <%= link_to core_notification_path(notification), class: "btn btn-outline-secondary", title: "View details", data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+                      <i class="fas fa-eye"></i>
+                    <% end %>
+                    <% unless notification.read? %>
+                      <%= button_to mark_as_read_core_notification_path(notification), 
+                          method: :patch, 
+                          class: "btn btn-outline-primary btn-sm",
+                          title: "Mark as read",
+                          data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+                        <i class="fas fa-check"></i>
+                      <% end %>
+                    <% end %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <%# PAGINATION %>
+    <div class="mt-4">
+      <%= paginate @notifications, theme: "bootstrap4" if @notifications.respond_to?(:total_pages) %>
+    </div>
+  <% else %>
+    <div class="alert alert-info" role="alert">
+      <i class="fas fa-info-circle me-2"></i>
+      No notifications found.
+    </div>
+  <% end %>
+</turbo-frame>

@@ -1,0 +1,78 @@
+<%# SEARCH COMPONENT — flat pill search bar with live debounce %>
+<div class="crud-search-bar">
+  <span class="crud-search-icon" aria-hidden="true">
+    <i class="fas fa-magnifying-glass"></i>
+  </span>
+
+  <%= form_tag base_path, method: :get, class: 'crud-search-form',
+      data: {
+        controller: "auto-submit",
+        auto_submit_delay_value: "500",
+        turbo_frame: "main_content"
+      } do %>
+
+    <%# Preserve filter params + per_page %>
+    <% preserved_params.each do |key, value| %>
+      <% if value.is_a?(Hash) %>
+        <% value.each do |inner_key, inner_value| %>
+          <input type="hidden" name="<%= key %>[<%= inner_key %>]" value="<%= inner_value %>">
+        <% end %>
+      <% else %>
+        <input type="hidden" name="<%= key %>" value="<%= value %>">
+      <% end %>
+    <% end %>
+    <% if view_context.params[:per_page].present? %>
+      <input type="hidden" name="per_page" value="<%= view_context.params[:per_page] %>">
+    <% end %>
+
+    <div class="crud-search-fields">
+      <% searchable_columns.each do |col| %>
+        <% if col.is_a?(Hash) && col.values.first == :date_range %>
+          <% field = col.keys.first %>
+          <div class="crud-search-date-range">
+            <input type="date"
+                   name="q[<%= field %>_gteq]"
+                   id="q_<%= field %>_gteq"
+                   value="<%= search_value("#{field}_gteq") %>"
+                   class="crud-search-input"
+                   data-auto-submit-target="input"
+                   data-action="change->auto-submit#search keydown.enter->auto-submit#submit"
+                   title="<%= (column_labels[field] || field.to_s.titleize) + ' Dari' %>">
+            <span class="crud-search-sep"><i class="fas fa-arrow-right-long"></i></span>
+            <input type="date"
+                   name="q[<%= field %>_lteq]"
+                   id="q_<%= field %>_lteq"
+                   value="<%= search_value("#{field}_lteq") %>"
+                   class="crud-search-input"
+                   data-auto-submit-target="input"
+                   data-action="change->auto-submit#search keydown.enter->auto-submit#submit"
+                   title="<%= (column_labels[field] || field.to_s.titleize) + ' Sampai' %>">
+          </div>
+        <% else %>
+          <input type="search"
+                 name="q[<%= col %>]"
+                 id="q_<%= col %>"
+                 value="<%= search_value(col) %>"
+                 class="crud-search-input"
+                 placeholder="Cari <%= column_labels[col] || col.to_s.titleize %>..."
+                 data-auto-submit-target="input"
+                 data-action="input->auto-submit#search keydown.enter->auto-submit#submit"
+                 autocomplete="off">
+        <% end %>
+      <% end %>
+    </div>
+
+    <div class="crud-search-actions">
+      <div class="crud-search-spinner d-none" data-auto-submit-target="spinner">
+        <i class="fas fa-circle-notch fa-spin" style="color:var(--hj-primary);font-size:0.82rem;"></i>
+      </div>
+      <button type="button" class="crud-clear-btn" data-action="click->auto-submit#clear" title="Hapus pencarian">
+        <i class="fas fa-xmark"></i>
+      </button>
+    </div>
+
+    <noscript>
+      <button type="submit" class="btn btn-sm btn-primary" style="height:32px;margin:0 0.5rem;flex-shrink:0;">Cari</button>
+    </noscript>
+  <% end %>
+</div>

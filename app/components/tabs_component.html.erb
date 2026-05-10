@@ -1,0 +1,15 @@
+<ul class="nav nav-tabs" role="tablist">
+  <% tabs_with_paths.each do |tab_item| %>
+    <li class="nav-item" role="presentation">
+        <%= link_to tab_item[:path],
+          class: "nav-link#{' active' if tab_item[:active]}",
+          data: { turbo_frame: 'main_content', turbo_action: 'advance' } do %>
+        <% if tab_item[:icon] %>
+          <i class="fas <%= tab_item[:icon] %> me-2"></i>
+        <% end %>
+        <%= tab_item[:title] %>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
