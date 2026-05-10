@@ -75,7 +75,7 @@ group :development, :test do
   gem "factory_bot_rails", "~> 6.4"
   gem "shoulda-matchers", "~> 6.0"
   gem "faker", "~> 3.5"
-  gem "byebug", "~> 12.0"
+  gem "byebug", "~> 13.0"
 end
 
 group :development do

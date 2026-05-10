@@ -120,7 +120,8 @@ GEM
     bundler-audit (0.9.3)
       bundler (>= 1.2.0)
       thor (~> 1.0)
-    byebug (12.0.0)
+    byebug (13.0.0)
+      reline (>= 0.6.0)
     case_transform (0.2)
       activesupport
     caxlsx (4.4.1)
@@ -581,7 +582,7 @@ DEPENDENCIES
   brakeman
   bullet (~> 8.1)
   bundler-audit
-  byebug (~> 12.0)
+  byebug (~> 13.0)
   caxlsx_rails (~> 0.6)
   debug
   devise (~> 4.9)
