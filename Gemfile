@@ -90,7 +90,7 @@ gem "active_model_serializers", "~> 0.10.16"
 gem "rswag", "~> 2.17"
 gem "dotenv", "~> 3.2"
 
-gem "rqrcode", "~> 2.2"
+gem "rqrcode", "~> 3.2"
 gem "wicked_pdf", "~> 2.8"
 gem "wkhtmltopdf-binary", "~> 0.12.6"
 gem "caxlsx_rails", "~> 0.6"
